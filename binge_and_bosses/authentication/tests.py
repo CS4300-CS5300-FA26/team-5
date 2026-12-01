@@ -1,6 +1,12 @@
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.contrib.auth import get_user_model
 from django.urls import reverse
+import re
+from unittest import mock
+from django.core import mail
+from datetime import datetime, timedelta
+from django.conf import settings
+from django.contrib.auth.tokens import PasswordResetTokenGenerator
 
 # Create your tests here.
 class SignupTests(TestCase):
@@ -280,3 +286,264 @@ class LogoutTest(TestCase):
         """
         response = self.client.get(reverse("library"))
         self.assertRedirects(response, f"{reverse('login')}?next={reverse('library')}", fetch_redirect_response=False)
+
+LOCMEM_MAIL = {
+    "EMAIL_BACKEND": "django.core.mail.backends.locmem.EmailBackend",
+    "MAILERS": {"default": {"BACKEND": "django.core.mail.backends.locmem.EmailBackend"}},
+}
+
+@override_settings(**LOCMEM_MAIL)
+class PasswordResetTests(TestCase):
+    """
+        Tests for the email password reset flow
+    """
+    old_password = "OldPass0wqord!xy32"
+    new_password = "NewSecureP@$$0rd9284828109#$99202013"
+    email = "reset@example.com"
+    def setUp(self):
+        self.url = reverse("password_reset")
+        self.user = get_user_model().objects.create_user(
+            username="reset_user",
+            email=self.email,
+            password=self.old_password
+        )
+
+    def _request_reset(self, email="reset@example.com"):
+        return self.client.post(self.url, {"email": email})
+
+    def _emailed_path(self):
+        """
+            Pull the path of the reset link out of the sent email
+        """
+        self.assertEqual(len(mail.outbox), 1)
+        match = re.search(r"https?://[^/\s]+(/accounts/reset/\S+)", mail.outbox[0].body)
+        self.assertIsNotNone(match, "No reset link found in email body")
+        return match.group(1)
+
+    def _open_link(self):
+        """
+            Visit the emailed link. Django will redirect to a set-password URL that is used
+            for the form
+        """
+        response = self.client.get(self._emailed_path())
+        self.assertEqual(response.status_code, 302)
+        return response.url
+
+    # Request Page
+
+    def test_reset_page_is_200(self):
+        """
+            Test that the reset page is reachable and that the correct form is used
+        """
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "registration/password_reset_form.html")
+
+    def test_login_page_links_to_reset_page(self):
+        """
+            Test that the login page contains the reset page
+        """
+        response = self.client.get(reverse("login"))
+        self.assertContains(response, self.url)
+
+    def test_reset_for_known_email_sends_email(self):
+        """
+            Test that when an email is registered, 1 email gets sent when requested
+        """
+        response = self._request_reset()
+        self.assertRedirects(response, reverse("password_reset_done"), fetch_redirect_response=False)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, [self.email])
+
+    def test_done_page_uses_correct_template(self):
+        """
+            Test that the template used for password_reset_done is the correct template
+        """
+        response = self.client.get(reverse("password_reset_done"))
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "registration/password_reset_done.html")
+
+    def test_reset_for_unknown_email_sends_nothing(self):
+        """
+            Test that when an email is not registered, when requesting an email change, no email will appear
+        """
+        response = self._request_reset("nobody@email.com")
+        self.assertRedirects(response, reverse("password_reset_done"), fetch_redirect_response=False)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_known_and_unknown_email_responses_are_the_same(self):
+        """
+            Ensure response does not reveal whether an email is registered
+        """
+        known = self._request_reset(self.email)
+        unknown = self._request_reset("nobody@email.com")
+        self.assertEqual(known.status_code, unknown.status_code)
+        self.assertEqual(known.url, unknown.url)
+
+    def test_reset_email_matches_case_insentivity(self):
+        """
+            Test that when entering a valid email but with mixed caps, the email still sends
+        """
+        self._request_reset("RESET@Example.com")
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_inactive_user_gets_no_mail(self):
+        """
+            Test that inactive users do not get an email link
+        """
+        self.user.is_active = False
+        self.user.save()
+        self._request_reset()
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_blank_email_is_rejected(self):
+        response = self._request_reset("")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_invalid_email_is_rejected(self):
+        """
+            Test that when entering an invalid email, an email is not sent out
+        """
+        response = self._request_reset("definitly-not-an-email")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(mail.outbox), 0)
+
+    # Email Content Tests
+
+    def test_email_contents(self):
+        """
+            Validate the contents of the email include the correct subject and the email link
+        """
+        self._request_reset()
+        message = mail.outbox[0]
+        self.assertEqual(message.subject, "Reset your Binge and Bosses Password")
+        self.assertNotIn("\n", message.subject)
+        self.assertIn("reset_user", message.body)
+        self.assertRegex(message.body, r"https?://\S+/accounts/reset/\S+")
+
+    def test_email_does_not_leak_credentials(self):
+        """
+            Test that the old password is not in the email being sent
+        """
+        self._request_reset()
+        self.assertNotIn(self.old_password, mail.outbox[0].body)
+
+    # Confirm page and behavior
+
+    def test_valid_link_shows_form(self):
+        self._request_reset()
+        response = self.client.get(self._emailed_path(), follow=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "registration/password_reset_confirm.html")
+        self.assertTrue(response.context["validlink"])
+
+    def test_full_reset_flow_changes_password(self):
+        """
+            Test that changing the password works in the backend
+        """
+        self._request_reset()
+        set_url = self._open_link()
+        response = self.client.post(set_url, {
+            "new_password1": self.new_password,
+            "new_password2": self.new_password,
+        })
+        self.assertRedirects(response, reverse("password_reset_complete"), fetch_redirect_response=False)
+
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(self.new_password))
+        self.assertFalse(self.user.check_password(self.old_password))
+
+    def test_can_login_with_new_password_only(self):
+        self._request_reset()
+        set_url = self._open_link()
+        self.client.post(set_url, {
+            "new_password1": self.new_password,
+            "new_password2": self.new_password,
+        })
+
+        old = self.client.post(reverse("login"), {"username": "reset_user", "password": self.old_password})
+        self.assertEqual(old.status_code, 200)
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+        new = self.client.post(reverse("login"), {"username": "reset_user", "password": self.new_password})
+        self.assertEqual(new.status_code, 302)
+        self.assertEqual(int(self.client.session["_auth_user_id"]), self.user.pk)
+
+    def test_complete_page_uses_template(self):
+        response = self.client.get(reverse("password_reset_complete"))
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "registration/password_reset_complete.html")
+
+    def test_link_is_single_use(self):
+        self._request_reset()
+        path = self._emailed_path()
+        set_url = self.client.get(path).url
+        self.client.post(set_url, {
+            "new_password1": self.new_password,
+            "new_password2": self.new_password,
+        })
+
+        self.client.logout()
+        self.client.cookies.clear()
+        response = self.client.get(path, follow=True)
+        self.assertFalse(response.context["validlink"])
+        self.assertContains(response, "Link Expired")
+
+    def test_tampered_token_gets_rejected(self):
+        self._request_reset()
+        path = self._emailed_path()
+        bad_path = path.rstrip("/")[:-4] + "xxxx/"
+        response = self.client.get(bad_path, follow=True)
+        self.assertFalse(response.context["validlink"])
+        self.assertContains(response, "Link Expired")
+
+    def test_garbage_link_is_rejected(self):
+        response = self.client.get("/accounts/reset/zzzz/not-a-real-token/", follow=True)
+        self.assertFalse(response.context["validlink"])
+
+    def test_expired_link_is_rejected(self):
+        """
+            Test that a link older than the timeout must not work
+        """
+        self._request_reset()
+        path = self._emailed_path()
+
+        future = datetime.now() + timedelta(seconds=settings.PASSWORD_RESET_TIMEOUT + 60)
+        with mock.patch.object(PasswordResetTokenGenerator, "_now", return_value=future):
+            response = self.client.get(path, follow=True)
+        self.assertFalse(response.context["validlink"])
+
+    def test_old_link_dies_after_password_change(self):
+        """
+            Ensure that after you change the password with the link, the link is invalid
+        """
+        self._request_reset()
+        path = self._emailed_path()
+        self.user.set_password("aslkdjflaksdjflkasjeroj90234$$$")
+        self.user.save()
+        response = self.client.get(path, follow=True)
+        self.assertFalse(response.context["validlink"])
+
+    def test_mismatched_new_passwords_fail(self):
+        self._request_reset()
+        set_url = self._open_link()
+        response = self.client.post(set_url, {
+            "new_password1": self.new_password,
+            "new_password2": self.new_password + "differentpassword"
+        })
+        self.assertEqual(response.status_code, 200)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(self.old_password))
+
+    def test_weak_new_password_fails(self):
+        self._request_reset()
+        set_url = self._open_link()
+        response = self.client.post(set_url, {
+            "new_password1": "password",
+            "new_password2": "password"
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "This password is too common.")
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(self.old_password))
