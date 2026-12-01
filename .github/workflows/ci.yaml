@@ -85,7 +85,8 @@ jobs:
     needs: [test, lint]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Room for the smoke test (up to 12 min), a rollback, and its smoke test (up to 7 min).
+    timeout-minutes: 25
     permissions:
       contents: read
     environment:
@@ -129,16 +130,43 @@ jobs:
           EOF
           chmod 700 "$askpass"
 
+          # Saves release_id and commit, so a failed smoke test can roll back to them.
+          .github/scripts/production-release.sh live
+
           GIT_ASKPASS="$askpass" GIT_TERMINAL_PROMPT=0 git -c credential.helper= push \
             "https://git.heroku.com/${HEROKU_APP}.git" HEAD:main
           echo "deployed=true" >> "$GITHUB_OUTPUT"
 
       # Skipped when the push step skipped a stale deployment.
       - name: Smoke-test production
+        id: smoke
         if: steps.push.outputs.deployed == 'true'
         env:
           HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
           HEROKU_APP: binge-and-bosses-team5
           APP_URL: https://binge-and-bosses-team5-4e736711771e.herokuapp.com
           EXPECTED_SHA: ${{ github.sha }}
+        run: .github/scripts/smoke-test-production.sh
+
+      # Heroku keeps serving a new release even when the app is broken, so put back
+      # the release that was live before this push. That restores its code and
+      # config vars, but not database migrations. The job still fails, so the
+      # broken commit stays visible on main.
+      - name: Roll back production
+        id: rollback
+        if: failure() && steps.smoke.outcome == 'failure' && steps.push.outputs.release_id != ''
+        env:
+          HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
+          HEROKU_APP: binge-and-bosses-team5
+          PREVIOUS_RELEASE: ${{ steps.push.outputs.release_id }}
+        run: .github/scripts/production-release.sh rollback "$PREVIOUS_RELEASE"
+
+      - name: Smoke-test the rolled-back release
+        if: failure() && steps.rollback.outputs.rolled_back == 'true' && steps.push.outputs.commit != ''
+        env:
+          HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
+          HEROKU_APP: binge-and-bosses-team5
+          APP_URL: https://binge-and-bosses-team5-4e736711771e.herokuapp.com
+          EXPECTED_SHA: ${{ steps.push.outputs.commit }}
+          RELEASE_TIMEOUT: "300"
         run: .github/scripts/smoke-test-production.sh

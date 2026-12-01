@@ -32,6 +32,12 @@ After the push, the deploy job runs `.github/scripts/smoke-test-production.sh`. 
 
 To run it locally, set `HEROKU_API_KEY`, `HEROKU_APP`, `APP_URL` (no trailing slash) and `EXPECTED_SHA` (the deployed commit), then run the script.
 
+## Automatic rollback
+
+Heroku rejects a failed build and doesn't deploy a release whose release command fails. In both cases the old release keeps serving. But a release that builds and migrates still goes live even if the app is broken (500 errors or a crash on boot). So right before the push, the deploy job saves the live release with `.github/scripts/production-release.sh live`. If the smoke test fails, the job rolls back to that release and smoke-tests it (up to 5 minutes for the rollback to go live). If that release is still live (for example, because the new release command failed), the job skips the rollback. The job still fails either way, so the broken commit stays visible on `main`.
+
+A rollback restores the old release's code and config vars, so a config var changed during the deploy gets reverted too. It doesn't undo database migrations. The old code runs against the new schema, so keep migrations backward compatible (add columns and tables; drop them in a later deploy). To roll back by hand, run `heroku rollback -a binge-and-bosses-team5`.
+
 ## Production Redis setup and smoke check
 
 Before merging the Redis branch, provision Heroku Key-Value Store on `binge-and-bosses-team5`. Confirm the add-on has finished provisioning and that its managed `REDIS_URL` starts with `rediss://`. Keep the connection string in Heroku, never in Git or shared logs. In the app's Settings > Config Vars, set `REDIS_SSL_VERIFY=False` for Heroku KVS, following [Heroku's built-in Django backend instructions](https://devcenter.heroku.com/articles/connecting-heroku-redis#using-the-built-in-redis-backend-support). Do not change the managed URL or copy the production credentials into local `.env`.
