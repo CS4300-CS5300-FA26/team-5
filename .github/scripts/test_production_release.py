@@ -1,4 +1,5 @@
 """Tests for production-release.sh against a fake Heroku API (a fake `curl` on PATH)."""
+
 import json
 import os
 import subprocess
@@ -61,9 +62,7 @@ class ProductionReleaseTests(unittest.TestCase):
         env = dict(self.env, FAKE_LIVE=live)
         if fail:
             env["FAKE_FAIL"] = "1"
-        return subprocess.run(
-            ["bash", str(SCRIPT), *args], env=env, capture_output=True, text=True, check=False
-        )
+        return subprocess.run(["bash", str(SCRIPT), *args], env=env, capture_output=True, text=True, check=False)
 
     def step_outputs(self):
         lines = self.outputs.read_text().splitlines()
