@@ -36,6 +36,10 @@ jobs:
         working-directory: binge_and_bosses
         run: uv run --locked coverage report -m --fail-under=80
 
+      # Unit tests for .github/scripts (the deploy rollback and the AI review).
+      - name: Test the CI scripts
+        run: uv run --locked python -m unittest discover -s .github/scripts -p "test_*.py"
+
       # Production installs only the non-dev packages. Check that
       # the app still starts that way, e.g. that settings.py doesn't need behave-django.
       # A separate environment keeps the dev packages in .venv for any later steps.

@@ -38,6 +38,8 @@ Heroku rejects a failed build and doesn't deploy a release whose release command
 
 A rollback restores the old release's code and config vars, so a config var changed during the deploy gets reverted too. It doesn't undo database migrations. The old code runs against the new schema, so keep migrations backward compatible (add columns and tables; drop them in a later deploy). To roll back by hand, run `heroku rollback -a binge-and-bosses-team5`.
 
+`.github/scripts/test_production_release.py` tests the script against a fake Heroku API, and CI's test job runs it with the other `.github/scripts` tests.
+
 ## Production Redis setup and smoke check
 
 Before merging the Redis branch, provision Heroku Key-Value Store on `binge-and-bosses-team5`. Confirm the add-on has finished provisioning and that its managed `REDIS_URL` starts with `rediss://`. Keep the connection string in Heroku, never in Git or shared logs. In the app's Settings > Config Vars, set `REDIS_SSL_VERIFY=False` for Heroku KVS, following [Heroku's built-in Django backend instructions](https://devcenter.heroku.com/articles/connecting-heroku-redis#using-the-built-in-redis-backend-support). Do not change the managed URL or copy the production credentials into local `.env`.
