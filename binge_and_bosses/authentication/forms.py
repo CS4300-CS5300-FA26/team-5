@@ -1,4 +1,4 @@
-from django.contrib.auth.forms import UserCreationForm, AuthenticationForm
+from django.contrib.auth.forms import UserCreationForm, AuthenticationForm, PasswordResetForm, SetPasswordForm
 from .models import User
 
 class StyledForm:
@@ -50,3 +50,13 @@ class LoginForm(StyledForm, AuthenticationForm):
         **AuthenticationForm.error_messages,
         "invalid_login": "Invalid username or password.",
     }
+
+class StyledPasswordResetForm(StyledForm, PasswordResetForm):
+    """
+        Email entry form for requesting a password reset link
+    """
+
+class StyledSetPasswordForm(StyledForm, SetPasswordForm):
+    """
+        New password form shown after clicking the emailed link
+    """
