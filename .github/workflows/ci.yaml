@@ -36,7 +36,7 @@ jobs:
         working-directory: binge_and_bosses
         run: uv run --locked coverage report -m --fail-under=80
 
-      # Unit tests for .github/scripts (the deploy rollback and the AI review).
+      # Unit tests for the scripts in .github/scripts, such as the deploy rollback.
       - name: Test the CI scripts
         run: uv run --locked python -m unittest discover -s .github/scripts -p "test_*.py"
 
