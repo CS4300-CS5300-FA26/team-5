@@ -201,11 +201,11 @@ else:
         "default": {
             "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
             "OPTIONS": {
-                "host": config("EMAIL_HOST"),
-                "port": config("EMAIL_PORT"),
+                "host": config("EMAIL_HOST", default=""),
+                "port": config("EMAIL_PORT", default=""),
                 "use_tls": True,
-                "username": config("EMAIL_HOST_USER"),
-                "password": config("EMAIL_HOST_PASSWORD"),
+                "username": config("EMAIL_HOST_USER", default=""),
+                "password": config("EMAIL_HOST_PASSWORD", default=""),
                 "timeout": 10,
             },
         }
