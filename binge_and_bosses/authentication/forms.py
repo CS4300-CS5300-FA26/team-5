@@ -64,8 +64,8 @@ class StyledPasswordResetForm(StyledForm, PasswordResetForm):
     """
     def send_mail(self, *args, **kwargs):
         """
-            Email entry form for requesting a password reset link. The email is sent in the background so no registered email answers
-            as fast as an unknown one
+            Email entry form for requesting a password reset link. The email is sent in the
+            background so no registered email answers as fast as an unknown one
         """
         send_in_background(super().send_mail, *args, **kwargs)
 
