@@ -190,7 +190,7 @@ STATICFILES_DIRS = [
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
-if config('DYNO', default=None):
+if DEBUG:
     MAILERS = {
         'default': {
             'BACKEND': 'django.core.mail.backends.console.EmailBackend',
@@ -202,7 +202,7 @@ else:
             "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
             "OPTIONS": {
                 "host": config("EMAIL_HOST", default=""),
-                "port": config("EMAIL_PORT", default=""),
+                "port": config("EMAIL_PORT", default="587", cast=int),
                 "use_tls": True,
                 "username": config("EMAIL_HOST_USER", default=""),
                 "password": config("EMAIL_HOST_PASSWORD", default=""),

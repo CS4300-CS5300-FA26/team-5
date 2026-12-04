@@ -292,7 +292,12 @@ LOCMEM_MAIL = {
     "MAILERS": {"default": {"BACKEND": "django.core.mail.backends.locmem.EmailBackend"}},
 }
 
+def send_now(func, *args, **kwargs):
+    func(*args, **kwargs)
+
 @override_settings(**LOCMEM_MAIL)
+@mock.patch("authentication.forms.send_in_background", send_now)
+
 class PasswordResetTests(TestCase):
     """
         Tests for the email password reset flow
