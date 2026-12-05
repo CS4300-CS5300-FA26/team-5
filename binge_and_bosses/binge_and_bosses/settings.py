@@ -140,6 +140,9 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
+# 3600 = 1 hour
+PASSWORD_RESET_TIMEOUT = 3600
+
 # Local Docker Redis is the default only when DEBUG is enabled.
 REDIS_URL = config("REDIS_URL", default="").strip()
 if not REDIS_URL:
@@ -190,12 +193,28 @@ STATICFILES_DIRS = [
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
+if DEBUG:
+    MAILERS = {
+        'default': {
+            'BACKEND': 'django.core.mail.backends.console.EmailBackend',
+        },
+    }
+else:
+    MAILERS = {
+        "default": {
+            "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+            "OPTIONS": {
+                "host": config("EMAIL_HOST", default=""),
+                "port": config("EMAIL_PORT", default="587", cast=int),
+                "use_tls": True,
+                "username": config("EMAIL_HOST_USER", default=""),
+                "password": config("EMAIL_HOST_PASSWORD", default=""),
+                "timeout": 10,
+            },
+        }
+    }
 
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-    },
-}
+DEFAULT_FROM_EMAIL = config("DEFAULT_FROM_EMAIL", default="Binge and Bosses <noreply@bingeandbosses.com>")
 
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
