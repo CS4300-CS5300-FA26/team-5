@@ -20,7 +20,7 @@ TOKEN_URL = "https://id.twitch.tv/oauth2/token"
 API_URL = "https://api.igdb.com/v4/games"
 COVER_URL = "https://images.igdb.com/igdb/image/upload/t_cover_big/{}.jpg"
 TOKEN_CACHE_KEY = "igdb_access_token"
-NOT_CACHED = object()   # tells a cache miss apart from a cached None
+NOT_CACHED = object()  # tells a cache miss apart from a cached None
 FIELDS = "name,summary,first_release_date,total_rating,cover.image_id,genres.name,platforms.name"
 # Main games, standalone expansions, remakes, remasters, expanded games and ports.
 # Leaves out mods, DLC, bundles and alternate editions (version_parent), which crowd out the real game.
@@ -54,11 +54,12 @@ def get_game_details(game_id):
     game = _cache_get(cache_key, NOT_CACHED)
     if game is NOT_CACHED:
         games = _query(f"fields {FIELDS}; where id = {int(game_id)};")
-        if games is None:   # IGDB failed: don't cache that as "no such game"
+        if games is None:  # IGDB failed: don't cache that as "no such game"
             return None
         game = _game(games[0]) if games else None
         _cache_set(cache_key, game, 3600)
     return game
+
 
 def _query(body):
     try:
