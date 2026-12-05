@@ -9,3 +9,6 @@ c9b0e7c62b2f3a15366ff29938cc0973ddfe5eb9
 
 # Format the password reset code from main
 94e76ee204c6d5ca6d515e20deb15feef109d31c
+
+# Format the Redis fallback code from main
+d50352fdde93f67fdf7565098141e15edce1d29c
