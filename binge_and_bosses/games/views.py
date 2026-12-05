@@ -156,15 +156,18 @@ def game_details(request, game_id):
         if request.user.is_authenticated else None
     )
 
-    if game is None and "q" in request.GET:
+    # The search and results page the player came from, for the way back
+    search = {key: request.GET[key] for key in ("q", "per_page", "page") if key in request.GET}
+    if game is None and "q" in search:
         messages.error(request, "Could not load game details. Try again.")
-        return redirect(reverse("game_search", query={"q": request.GET["q"]}))
+        return redirect(reverse("game_search", query=search))
 
     players = Catalog.objects.filter(games__igdb_id=game_id)
     return render(request, "games/details.html", {
         "game": game,
         "error": game is None,
         "query": request.GET.get("q", ""),
+        "search_query": urlencode(search),
         "entry": entry,
         "in_library": entry is not None,
         "statuses": Catalog.Status.choices,

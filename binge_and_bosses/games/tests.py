@@ -444,9 +444,8 @@ class GameSearchandDetailsViewTests(TestCase):
 
         response = self.client.get(reverse('game_search'), {'q': 'Pokémon & Red/Blue'})
 
-        self.assertContains(
-            response, 'href="/1/?q=Pok%C3%A9mon%20%26%20Red%2FBlue"'
-        )
+        link = BeautifulSoup(response.content, 'html.parser').find('a', string='Pokemon Red')
+        self.assertEqual(link['href'], '/1/?q=Pok%C3%A9mon+%26+Red%2FBlue&per_page=10&page=1')
 
     @patch('games.catalog.get_game_details')
     def test_game_details_view_for_new_games_not_in_database(self,mock_search_game_detail):
@@ -512,10 +511,10 @@ class GameSearchandDetailsViewTests(TestCase):
         mock_search.return_value = [{'id': 1, 'name': 'Pokemon Red', 'cover': '', 'released': None}]
 
         response = self.client.get(
-            reverse('game_details', args=[1]), {'q': 'Pokémon & Red/Blue'}, follow=True
+            reverse('game_details', args=[1]), {'q': 'Pokémon & Red/Blue', 'per_page': 25, 'page': 2}, follow=True
         )
 
-        self.assertRedirects(response, '/search/?q=Pok%C3%A9mon%20%26%20Red%2FBlue')
+        self.assertRedirects(response, '/search/?q=Pok%C3%A9mon+%26+Red%2FBlue&per_page=25&page=2')
         self.assertContains(response, 'Could not load game details. Try again.')
         self.assertContains(response, 'Pokemon Red')
         shown_messages = list(response.context['messages'])
@@ -644,6 +643,13 @@ class SearchPageTests(TestCase):
 
         self.assertEqual(links["‹ Previous"], "?q=Game+%26+more&per_page=25&page=1")
         self.assertEqual(links["Next ›"], "?q=Game+%26+more&per_page=25&page=3")
+
+    def test_game_links_remember_the_results_page(self, mock_search):
+        mock_search.return_value = self.many(60)
+
+        link = self.page(query="Game", page=2, per_page=25).find("a", string="Game 26")
+
+        self.assertEqual(link["href"], "/26/?q=Game&per_page=25&page=2")
 
     def test_page_buttons_stay_put_and_are_disabled_at_the_ends(self, mock_search):
         mock_search.return_value = self.many(23)
@@ -1131,9 +1137,11 @@ class DetailsPageTests(TestCase):
         self.assertIn("Rating: 4/5", review.get_text())
 
     def test_back_link_returns_to_the_search(self):
-        link = self.page(q="portal & co").find("a", string=lambda t: t and "Back to results" in t)
+        link = self.page(q="portal & co", per_page=25, page=3).find(
+            "a", string=lambda t: t and "Back to results" in t
+        )
 
-        self.assertEqual(link["href"], "/search/?q=portal%20%26%20co")
+        self.assertEqual(link["href"], "/search/?q=portal+%26+co&per_page=25&page=3")
 
     def test_no_back_link_without_a_search(self):
         self.assertIsNone(self.page().find("a", string=lambda t: t and "Back to results" in t))

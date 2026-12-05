@@ -75,7 +75,9 @@ def game_details(context):
 
 @then("I stay on the search results")
 def stay_on_search_results(context):
-    context.test.assertRedirects(context.response, reverse("game_search", query={"q": context.query}))
+    context.test.assertRedirects(
+        context.response, reverse("game_search", query={"q": context.query, "per_page": 10, "page": 1}),
+    )
     matching_titles_and_covers(context)
 
 

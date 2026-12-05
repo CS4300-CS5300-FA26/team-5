@@ -50,7 +50,7 @@
                             {% endif %}
                             <div>
                                 <h2>
-                                    <a href="{% url 'game_details' game.id %}?q={{ query|urlencode:"" }}">{{ game.name }}</a>
+                                    <a href="{% url 'game_details' game.id %}?{{ page_query }}&page={{ page.number }}">{{ game.name }}</a>
                                 </h2>
                                 <span class="home-muted">{{ game.released|slice:":4"|default:"Release date unknown" }}</span>
                             </div>
