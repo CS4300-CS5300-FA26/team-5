@@ -137,20 +137,20 @@ A PR appears in the first matching category; add its manual label before generat
 
 ## Sprint Plan
 
-| Sprint  | Deliverables |  
+| Sprint  | Deliverables |
 |---|---|
-| 1  | User accounts (with sign up & log-in), game search with third-party API integration, view games (database & Backlog CRUD), Basic UI navigation  | 
-| 2  | Add games, set status, rate & review games | 
-| 3  | Review games, friend connections, profile customization, review ratings from friends | 
-| 4  | AI Recommendations (AI API integration using backlog as context; one line recommendation), Friend activity | 
+| 1  | User accounts (with sign up & log-in), game search with third-party API integration, view games (database & Backlog CRUD), Basic UI navigation  |
+| 2  | Add games, set status, rate & review games |
+| 3  | Review games, friend connections, profile customization, review ratings from friends |
+| 4  | AI Recommendations (AI API integration using backlog as context; one line recommendation), Friend activity |
 ## AI Usage Log
 
 | Date       | AI        | Use  |
 | --- | --- | --- |
 | 09/28/2026 | Pardot AI | Used to refine sprint 0-2 on it's concluding stages to reformat logi UI diagrams and storyboards |
 | 10/04/2026 | Pardot AI | Advice on Django secret key implementation and avoiding a push to render |
-| 10/04/2026 | Pardot AI | Django app deployment instructions post settings.py modification | 
-| 10/05/2026 | Claude | Render deployment debugging | 
+| 10/04/2026 | Pardot AI | Django app deployment instructions post settings.py modification |
+| 10/05/2026 | Claude | Render deployment debugging |
 | 10/06/2026 | Claude Code (Claude Opus 5.5) | Generated the landing page tests in `games/tests.py` (a saved game appears on the home page; the empty-list message appears when there are no games) and the README test instructions, and ran them locally. Submitted in a pull request for teammate review before merging. |
 | 10/12/2026 | Claude Code (Claude Opus 5.5) | Wrote the AI code review workflow, its script and unit tests, and the reviewer guide in `.github/`. Laura reviewed the code and set the API key secret; submitted in a pull request for teammate review. |
 | 10/12/2026 | Claude Code (Claude Opus 5.5) | Extended the AI review so it reads the PR's commit messages, its previous review, and teammates' comments, with tests. Laura reviewed it; submitted in a pull request for teammate review. |
@@ -159,8 +159,8 @@ A PR appears in the first matching category; add its manual label before generat
 | 10/12/2026 | Claude Code (Claude Opus 5.5) | Moved the project to uv: wrote `pyproject.toml`, generated `uv.lock` and the pinned `requirements.txt`, pinned Python 3.12, switched CI to uv with a check that `requirements.txt` matches the lock, and updated the README setup steps. Submitted in a pull request for teammate review. |
 | 10/14/2026 | Claude Code (Claude Opus 5.5) | Drafted the team docs in `docs/` (project layout, pull requests, testing, deployment) from the current code and workflows. Opened as a draft pull request for Laura and the team to review. |
 | 10/16/2026 | Claude Opus 5.5 | Generated log out button tests (log out button logs user out and removes their session from the database and index page displays correctly depending on if user is logged in) and library page tests(library page redirects logged out users to login and library displays correctly for logged in users) in `games/tests.py`. Also created placeholder library html template. |
-| 10/18/2026 | Claude Sonnet 5.5 | Help assisting in created HTML for the login and signup views. | 
-| 10/18/2026 | Codex (GPT-6 Astra) | Help with the rawg.io api implementation as the documentation was not useful, help with the process of calling the API and generated barebones HTML views to test the function out. Also used to help learn how test API functionality with patch and mock, so we can simulate calling the API. Also used it for refrence on how to make these API tests | 
+| 10/18/2026 | Claude Sonnet 5.5 | Help assisting in created HTML for the login and signup views. |
+| 10/18/2026 | Codex (GPT-6 Astra) | Help with the rawg.io api implementation as the documentation was not useful, help with the process of calling the API and generated barebones HTML views to test the function out. Also used to help learn how test API functionality with patch and mock, so we can simulate calling the API. Also used it for refrence on how to make these API tests |
 | 10/19/2026 | Claude Code (Claude Opus 5.5) | Compared the project with the Sprint 1 goals. Changed the login error to "Invalid username or password." so it's the same for a wrong password and an unknown username (story #8), with a test written first and seen failing. Laura reviewed it; submitted in a pull request for teammate review. |
 | 10/19/2026 | Claude Code (Claude Opus 5.5) | Brought the team docs up to date with `main` (shared base template, login forms, library page, a table of the site's URLs, Behave status) and resolved the merge conflict in this log. Checked the course's sprint requirements first: the AI usage log must stay in this README. Laura reviewed it; submitted in a pull request for teammate review. |
 | 10/19/2026 | Claude Code (Claude Opus 5.5) | Designed the Behave setup with Laura (`docs/design/behave.md`), tried behave-django on our Django version first, then wrote the feature files for stories #7 and #8 (watched them fail before writing the steps), the step code, the CI step and the README instructions. Laura reviewed it; submitted in a pull request for teammate review. |
@@ -175,7 +175,7 @@ A PR appears in the first matching category; add its manual label before generat
 | 11/02/2026 | Codex (GPT-6.1 Sol), Claude Code (Claude Opus 5.5) | Generated the PR template and proposed team conventions in `AGENTS.md` for #31, checked the documented commands and relative links, and kept new conventions marked for team discussion. Submitted in a pull request for teammate review. |
 | 11/02/2026 | Codex (GPT-6.1 Sol), Claude Code (Claude Opus 5.5) | Generated the generic sign-up error for a taken email or username and regression tests, and enabled story #7's duplicate-email Behave scenario. Submitted in a pull request for teammate review. |
 | 11/03/2026 | Claude Code (Claude Opus 5.5), Codex (GPT-6.1 Sol) | Upgraded certifi to fix Dependabot alert #1 (compromised emSign root certificates) with `uv lock --upgrade-package certifi`, regenerated `requirements.txt`, and ran the CI steps locally. Submitted in a pull request for teammate review. |
-| 11/03/2026 | Codex GPT 6.1 Sol | Troubleshooting automatic deployment to the Render website; wrote the .yaml job that checks for successful CI checks | 
+| 11/03/2026 | Codex GPT 6.1 Sol | Troubleshooting automatic deployment to the Render website; wrote the .yaml job that checks for successful CI checks |
 | 11/03/2026 | Codex (GPT-6.1 Sol), Claude Code (Claude Opus 5.5) | Generated ratings and reviews on library entries for stories #13 and #14, the form and game-page display, unit tests and Behave scenarios written first with fake RAWG answers, and updated the project and testing docs. Submitted in a pull request for teammate review. |
 | 11/03/2026 | Claude Code (Claude Opus 5.5), OpenAI Codex | Helped prepare the Sprint 2 release notes and submission materials for the `sprint2` release. No application code was changed. Laura reviewed them before submitting to Canvas. |
 | 11/05/2026 | Claude Code (Claude Opus 5.5) | Cleaned up Sprint 2 issues, milestones and project board cards after the release, and removed the "Proposed:" markers from `AGENTS.md` and the PR template after the team agreed on them (#31). Submitted in a pull request for teammate review. |
@@ -198,3 +198,4 @@ A PR appears in the first matching category; add its manual label before generat
 | 11/17/2026 | Claude Code (Claude Opus 5.5) | Checked that bingeandbosses.com and www serve the app over HTTPS (#39), pointed the README, deployment docs and deploy job at it, and made Heroku redirect HTTP to HTTPS with secure cookies. Wrote the settings tests first and saw them fail. Ran the unit tests, Behave and coverage locally. Submitted in a pull request for teammate review. |
 | 11/17/2026 | Claude Code (Claude Opus 5.5) | Removed the two whitespace-only lines that failed `lint` on `main` after #90, and restored the 11/15 Gemini and 11/16 Codex log rows that #90's merge mixed together. Ran `ruff check`. Submitted in a pull request for teammate review. |
 | 11/17/2026 | Claude Code (Claude Opus 5.5) | Diagnosed the 500 errors on production after the Cloudinary config vars were set (releases v25 to v27), changed the Cloudinary settings so static files and `collectstatic` keep working, and wrote two settings tests first and saw them fail. Ran the unit tests, Behave, coverage and Ruff locally. Submitted in a pull request for teammate review. |
+| 12/1/2026 | Claude Sonnet 5.5 | Planned architecture for email based password reset, created templates, helped writing test cases |
