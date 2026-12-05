@@ -57,24 +57,28 @@ class LoginForm(StyledForm, AuthenticationForm):
         "invalid_login": "Invalid username or password.",
     }
 
+
 def send_in_background(func, *args, **kwargs):
     """
-        Runs func in a new thread so requests doesnt wait on SMTP
+    Runs func in a new thread so requests doesnt wait on SMTP
     """
     Thread(target=func, args=args, kwargs=kwargs, daemon=True).start()
 
+
 class StyledPasswordResetForm(StyledForm, PasswordResetForm):
     """
-        Email entry form for requesting a password reset link
+    Email entry form for requesting a password reset link
     """
+
     def send_mail(self, *args, **kwargs):
         """
-            Email entry form for requesting a password reset link. The email is sent in the
-            background so no registered email answers as fast as an unknown one
+        Email entry form for requesting a password reset link. The email is sent in the
+        background so no registered email answers as fast as an unknown one
         """
         send_in_background(super().send_mail, *args, **kwargs)
 
+
 class StyledSetPasswordForm(StyledForm, SetPasswordForm):
     """
-        New password form shown after clicking the emailed link
+    New password form shown after clicking the emailed link
     """
