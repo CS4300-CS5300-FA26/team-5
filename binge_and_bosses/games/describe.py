@@ -7,7 +7,6 @@ import hashlib
 import json
 
 from django.conf import settings
-from django.core.cache import cache
 from openai import OpenAI, OpenAIError
 
 from . import igdb_client
@@ -51,11 +50,11 @@ def search_by_description(text):
     search looked for. None when the model or IGDB fails, or no OpenAI key is set."""
     text = text.strip()[:MAX_LENGTH]
     cache_key = "Describe_" + hashlib.sha256(text.casefold().encode()).hexdigest()
-    found = cache.get(cache_key)
+    found = igdb_client._cache_get(cache_key)
     if found is None:
         found = _search(text)
         if found is not None:
-            cache.set(cache_key, found, timeout=3600)
+            igdb_client._cache_set(cache_key, found, 3600)
     return found
 
 

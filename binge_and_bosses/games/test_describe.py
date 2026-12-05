@@ -3,6 +3,7 @@ import json
 from unittest.mock import Mock, patch
 
 import openai
+import redis
 from bs4 import BeautifulSoup
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
@@ -14,6 +15,17 @@ from .models import Catalog, Game
 
 # A cache of our own, so tests need no Redis and never clear the running app's cache
 LOCAL_CACHE = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+
+
+def break_cache(test):
+    """Every cache read and write fails, as when Redis is down or times out."""
+    error = redis.exceptions.ConnectionError("Redis is down")
+    for method in ("get", "set"):
+        patcher = patch.object(cache, method, side_effect=error)
+        patcher.start()
+        test.addCleanup(patcher.stop)
+
+
 STARDEW = {"id": 17000, "name": "Stardew Valley", "first_release_date": 1456444800}         # 2016
 GOW_2005 = {"id": 549, "name": "God of War", "first_release_date": 1111449600}              # 2005
 GOW_2018 = {"id": 19560, "name": "God of War", "first_release_date": 1524182400}            # 2018
@@ -126,6 +138,14 @@ class DescribeTests(TestCase):
         describe.search_by_description("A cozy farming game ")
 
         self.assertEqual(self.create.call_count, 1)
+
+    def test_search_works_when_redis_is_down(self):
+        break_cache(self)
+
+        with self.assertLogs("games.igdb_client", "WARNING"):
+            games, _ = describe.search_by_description("a cozy farming game")
+
+        self.assertEqual(games[0]["name"], "Stardew Valley")
 
     def test_failures_return_none(self):
         self.create.side_effect = openai.APIConnectionError(request=Mock())
