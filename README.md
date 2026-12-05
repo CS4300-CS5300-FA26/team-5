@@ -50,7 +50,7 @@ python -c "from django.core.management.utils import get_random_secret_key; print
 ```
 
 ### Step 4. Start Redis with Docker
-Install [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/) and start it with Linux containers enabled. From the repository root (the folder containing `compose.yaml`):
+Install Docker for your platform from [Get Docker](https://docs.docker.com/get-started/get-docker/). On Windows and macOS that's Docker Desktop (on Windows, start it with Linux containers enabled). On Linux you can install [Docker Engine](https://docs.docker.com/engine/install/) with the [Compose plugin](https://docs.docker.com/compose/install/linux/) instead. From the repository root (the folder containing `compose.yaml`):
 
 ```bash
 docker compose up -d --wait redis
@@ -203,4 +203,5 @@ A PR appears in the first matching category; add its manual label before generat
 | 12/1/2026 | Claude Sonnet 5.5 | Planned architecture for email based password reset, created templates, helped writing test cases |
 | 11/17/2026 | Claude Code (Claude Opus 5.5) | Made search, game details and the Twitch token skip the cache and call IGDB when Redis is down (#99), with a logged warning, and updated the deployment docs. Wrote the three Redis-down tests first and saw them fail. Ran the unit tests locally. Submitted in a pull request for teammate review. |
 | 11/17/2026 | Claude Code (Claude Opus 5.5) | Cached game IDs that IGDB doesn't know for the same hour as found games (#101), without caching IGDB failures. Wrote the tests first and saw the unknown-ID test fail. Ran the unit tests locally. Submitted in a pull request for teammate review. |
+| 11/17/2026 | Claude Code (Claude Opus 5.5) | Pointed the README's Docker step at Docker's install page for every platform, with Docker Engine and the Compose plugin for Linux (#102). Checked that the links load. Submitted in a pull request for teammate review. |
 | 12/01/2026 | Claude Code (Claude Opus 5.5) | Updated the docs, PR template and `AGENTS.md` for the Codex review bot: added a Review guidelines section to `AGENTS.md` (carried over from the old reviewer guide) and the rule that P0 and P1 findings are fixed or answered before approving. Removed the disabled OpenAI review workflow, its script, tests and guide. Submitted in a pull request for teammate review. |
