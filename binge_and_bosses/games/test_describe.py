@@ -3,6 +3,7 @@ import json
 from unittest.mock import Mock, patch
 
 import openai
+import redis
 from bs4 import BeautifulSoup
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
@@ -26,6 +27,17 @@ NO_FILTERS = {"genres": [], "themes": [], "game_modes": [], "platforms": [],
               "ids": None, "released_after": None, "released_before": None}
 # A cache of our own, so tests need no Redis and never clear the running app's cache
 LOCAL_CACHE = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+
+
+def break_cache(test):
+    """Every cache read and write fails, as when Redis is down or times out."""
+    error = redis.exceptions.ConnectionError("Redis is down")
+    for method in ("get", "set"):
+        patcher = patch.object(cache, method, side_effect=error)
+        patcher.start()
+        test.addCleanup(patcher.stop)
+
+
 STARDEW = {"id": 17000, "name": "Stardew Valley", "first_release_date": 1456444800}
 
 
@@ -59,6 +71,15 @@ class IgdbDescribeQueryTests(TestCase):
         self.assertEqual(first["platforms"], {"Nintendo Switch": 130})
         self.assertEqual(second, first)
         self.assertEqual(self.query.call_count, 4)
+
+    def test_vocabulary_is_fetched_when_redis_is_down(self):
+        self.answers = {kind: [[{"id": 1, "name": kind}]] for kind in igdb_client.VOCABULARY}
+        break_cache(self)
+
+        with self.assertLogs("games.igdb_client", "WARNING"):
+            names = igdb_client.vocabulary()
+
+        self.assertEqual(names["genres"], {"genres": 1})
 
     def test_vocabulary_is_none_when_igdb_fails(self):
         self.query.side_effect = lambda body, endpoint="games": None
@@ -190,6 +211,14 @@ class DescribeTests(TestCase):
         describe.search_by_description("A cozy farming game ")
 
         self.assertEqual(self.create.call_count, 1)
+
+    def test_search_works_when_redis_is_down(self):
+        break_cache(self)
+
+        with self.assertLogs("games.igdb_client", "WARNING"):
+            games, _ = describe.search_by_description("a cozy farming game")
+
+        self.assertEqual(games[0]["name"], "Stardew Valley")
 
     def test_failures_return_none(self):
         self.create.side_effect = openai.APIConnectionError(request=Mock())
