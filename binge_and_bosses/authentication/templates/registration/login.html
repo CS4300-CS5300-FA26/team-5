@@ -45,9 +45,12 @@
                         {% endfor %}
                         <button type="submit" class="btn btn-primary w-100">login</button>
                     </form>
+                    <p class="text-center mt-3 mb-1">
+                        <a href="{% url 'password_reset' %}">Forgot password?</a>
+                    </p>
                     <p class="text-center mt-3 mb-0">
                         No account? <a href="{% url 'signup' %}">Register</a>
-                    </p> 
+                    </p>
                 </div>
             </div>
         </div>
