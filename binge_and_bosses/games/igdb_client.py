@@ -4,6 +4,7 @@
     own shape (see _game), or None when IGDB or Twitch can't be reached. If Redis is down, they
     skip the cache and call IGDB directly.
 """
+import hashlib
 import logging
 from datetime import datetime, timezone
 from http import HTTPStatus
@@ -19,7 +20,6 @@ TOKEN_URL = "https://id.twitch.tv/oauth2/token"
 API_URL = "https://api.igdb.com/v4/games"
 COVER_URL = "https://images.igdb.com/igdb/image/upload/t_cover_big/{}.jpg"
 TOKEN_CACHE_KEY = "igdb_access_token"
-SEARCH_CACHE_KEY = "SearchGameAll_{}"   # "All": older entries under SearchGame_ held only the top 5
 SEARCH_LIMIT = 500   # the most IGDB returns for one query
 NOT_CACHED = object()   # tells a cache miss apart from a cached None
 FIELDS = "name,summary,first_release_date,total_rating,cover.image_id,genres.name,platforms.name"
@@ -33,7 +33,7 @@ def search_game(game_name):
     text alone, which can put a fan game or an obscure namesake first, so we sort them by how many
     ratings they have."""
     title = game_name.replace("\\", "\\\\").replace('"', '\\"')
-    cache_key = SEARCH_CACHE_KEY.format(game_name)
+    cache_key = search_cache_key(game_name)
 
     games_search = _cache_get(cache_key)
 
@@ -48,6 +48,13 @@ def search_game(game_name):
 
     return games_search
 
+
+def search_cache_key(game_name):
+    """IGDB matches titles regardless of case, so "Hollow Knight" and "hollow knight " share one entry.
+    The hash keeps the key short and free of spaces, whatever the user typed. "All": older entries
+    under SearchGame_ held only the top 5."""
+    normalized = game_name.strip().lower()
+    return f"SearchGameAll_{hashlib.sha256(normalized.encode()).hexdigest()}"
 
 
 def get_game_details(game_id):
