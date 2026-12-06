@@ -1,7 +1,10 @@
 
+from urllib.parse import urlencode
+
 from django.contrib import messages
 from django.shortcuts import redirect, render, get_object_or_404
 from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
 from django.db.models import Avg, Count, F, Max, Q
 from django.db.models.functions import Lower
 from django.urls import reverse
@@ -107,6 +110,10 @@ def save_review(request, game_id):
     return redirect("game_details", game_id=game_id)
 
 
+# Search page sizes for the "Show" menu. The first one is the default.
+SEARCH_PAGE_SIZES = [10, 25, 50, 100]
+
+
 #return search results from IGDB based on user input, return error on empty
 def _search_mode(request):
     """'describe' for search by description, '' for search by title."""
@@ -133,17 +140,24 @@ def game_search(request):
     elif games is None and (last_search.get("q"), last_search.get("mode", "")) == (query, mode):
         games, wanted = last_search["games"], last_search.get("wanted", [])
     error = games is None
-    games = games or []
 
-    # Mark the results this player already owns
+    sizes = {str(size): size for size in SEARCH_PAGE_SIZES}
+    per_page = sizes.get(request.GET.get("per_page"), SEARCH_PAGE_SIZES[0])
+    page = Paginator(games or [], per_page).get_page(request.GET.get("page"))
+
+    # Mark the results on this page that this player already owns
     owned = set()
-    if games and request.user.is_authenticated:
+    if page.object_list and request.user.is_authenticated:
         owned = set(Catalog.objects.filter(
-            user=request.user, games__igdb_id__in=[g["id"] for g in games],
+            user=request.user, games__igdb_id__in=[g["id"] for g in page.object_list],
         ).values_list("games__igdb_id", flat=True))
 
     return render(request, "games/search.html", {
-        "games": games,
+        "page": page,
+        "per_page": per_page,
+        "page_sizes": SEARCH_PAGE_SIZES,
+        # for the page links
+        "page_query": urlencode({"q": query, **({"mode": mode} if mode else {}), "per_page": per_page}),
         "query": query,
         "mode": mode,
         "wanted": wanted,
@@ -158,17 +172,18 @@ def game_details(request, game_id):
         if request.user.is_authenticated else None
     )
 
-    if game is None and "q" in request.GET:
+    # The search and results page the player came from, for the way back
+    search = {key: request.GET[key] for key in ("q", "mode", "per_page", "page") if key in request.GET}
+    if game is None and "q" in search:
         messages.error(request, "Could not load game details. Try again.")
-        back = {"q": request.GET["q"], "mode": _search_mode(request)}
-        return redirect(reverse("game_search", query={key: value for key, value in back.items() if value}))
+        return redirect(reverse("game_search", query=search))
 
     players = Catalog.objects.filter(games__igdb_id=game_id)
     return render(request, "games/details.html", {
         "game": game,
         "error": game is None,
         "query": request.GET.get("q", ""),
-        "mode": _search_mode(request),
+        "search_query": urlencode(search),
         "entry": entry,
         "in_library": entry is not None,
         "statuses": Catalog.Status.choices,

@@ -21,6 +21,7 @@ BASE_URL = "https://api.igdb.com/v4/"
 API_URL = BASE_URL + "games"
 COVER_URL = "https://images.igdb.com/igdb/image/upload/t_cover_big/{}.jpg"
 TOKEN_CACHE_KEY = "igdb_access_token"
+SEARCH_LIMIT = 500   # the most IGDB returns for one query
 NOT_CACHED = object()   # tells a cache miss apart from a cached None
 FIELDS = "name,summary,first_release_date,total_rating,cover.image_id,genres.name,platforms.name"
 # Main games, standalone expansions, remakes, remasters, expanded games and ports.
@@ -34,19 +35,20 @@ ALL_OF = ("genres", "themes", "game_modes")
 
 
 def search_game(game_name):
-    """The 5 best-known games matching the title. IGDB ranks matches by text alone, which can put a
-    fan game or an obscure namesake first, so we fetch 20 and sort them by how many ratings they have."""
+    """Every game matching the title (up to SEARCH_LIMIT), best-known first. IGDB ranks matches by
+    text alone, which can put a fan game or an obscure namesake first, so we sort them by how many
+    ratings they have."""
     title = game_name.replace("\\", "\\\\").replace('"', '\\"')
     cache_key = search_cache_key(game_name)
 
     games_search = _cache_get(cache_key)
 
     if games_search is None:
-        games = _query(f'search "{title}"; fields {FIELDS},total_rating_count; {RELEASES_ONLY}; limit 20;')
+        games = _query(f'search "{title}"; fields {FIELDS},total_rating_count; {RELEASES_ONLY}; limit {SEARCH_LIMIT};')
         if games is None:
             return None
         games.sort(key=lambda game: game.get("total_rating_count", 0), reverse=True)
-        game_search_result = [_game(game) for game in games[:5]]
+        game_search_result = [_game(game) for game in games]
         _cache_set(cache_key, game_search_result, 3600)
         return game_search_result
 
@@ -55,9 +57,10 @@ def search_game(game_name):
 
 def search_cache_key(game_name):
     """IGDB matches titles regardless of case, so "Hollow Knight" and "hollow knight " share one entry.
-    The hash keeps the key short and free of spaces, whatever the user typed."""
+    The hash keeps the key short and free of spaces, whatever the user typed. "All": older entries
+    under SearchGame_ held only the top 5."""
     normalized = game_name.strip().lower()
-    return f"SearchGame_{hashlib.sha256(normalized.encode()).hexdigest()}"
+    return f"SearchGameAll_{hashlib.sha256(normalized.encode()).hexdigest()}"
 
 
 def get_game_details(game_id):
