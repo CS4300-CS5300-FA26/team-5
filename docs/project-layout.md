@@ -10,7 +10,7 @@ team-5/
 │   │   └── urls.py
 │   ├── templates/base.html    ← shared page layout (Bootstrap) and the top bar with the search box; new pages extend it
 │   ├── behave.ini             ← skips @wip scenarios by default
-│   ├── features/              ← landing, account, search, details, library, play status, rating and review scenarios; steps in steps/
+│   ├── features/              ← landing, account, search, details, library, play status, rating, review and password reset scenarios; steps in steps/
 │   ├── authentication/        ← accounts: custom User model, sign-up, log-in
 │   │   ├── models.py          ← User (settings.AUTH_USER_MODEL)
 │   │   ├── forms.py           ← SignupForm, LoginForm (Bootstrap-styled)
@@ -32,9 +32,7 @@ team-5/
 │       └── tests.py
 ├── .github/
 │   ├── workflows/ci.yaml          ← unit tests + Behave + coverage on every push and PR
-│   ├── workflows/ai-review.yml    ← AI review comment on every PR
-│   ├── ai-review-guide.md         ← what the AI reviewer looks for
-│   └── scripts/                   ← the AI review script and its tests
+│   └── scripts/                   ← the deploy job's smoke test and rollback scripts, and their tests
 ├── docs/                      ← you are here
 ├── pyproject.toml             ← the packages we depend on (edit with `uv add`)
 ├── uv.lock                    ← exact pinned versions of every package; commit it
