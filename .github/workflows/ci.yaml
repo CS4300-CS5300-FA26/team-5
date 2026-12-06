@@ -40,14 +40,21 @@ jobs:
       - name: Test the CI scripts
         run: uv run --locked python -m unittest discover -s .github/scripts -p "test_*.py"
 
-      # Production installs only the non-dev packages. Check that
-      # the app still starts that way, e.g. that settings.py doesn't need behave-django.
+      # Production installs only the non-dev packages and runs with DEBUG=False.
+      # The steps above use DEBUG=True, so they skip settings that only production
+      # reads. This step starts Django the way Heroku's build does (DEBUG=False, then
+      # collectstatic), so a setting that would crash the deploy fails here first.
       # A separate environment keeps the dev packages in .venv for any later steps.
-      - name: Check the app starts without dev packages
+      # REDIS_URL is a fake that nothing connects to.
+      - name: Check the app starts like production
         working-directory: binge_and_bosses
         env:
           UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/no-dev-venv
-        run: uv run --locked --no-dev python manage.py check
+          DEBUG: "False"
+          REDIS_URL: redis://127.0.0.1:1/0
+        run: |
+          uv run --locked --no-dev python manage.py check
+          uv run --locked --no-dev python manage.py collectstatic --noinput --dry-run
 
   # Ruff runs the PyLint (PL) and Flake8 (E, W, F, C90) rules set in pyproject.toml.
   # Findings appear as annotations on the PR's changed files, and the full
