@@ -23,13 +23,15 @@ Behave is on `main` (#63). From the same folder and with the same test environme
 uv run --locked python manage.py behave --simple
 ```
 
-`--simple` uses Django's test client, with no browser or server. The scenarios in `features/` cover the landing page, sign-up, login, logout, search, game details, adding to the library, play status, ratings and reviews. They check the same "Invalid username or password." message for an unknown username and a wrong password.
+`--simple` uses Django's test client, with no browser or server. The scenarios in `features/` cover the landing page, sign-up, login, logout, search, game details, adding to the library, play status, ratings, reviews and password reset. They check the same "Invalid username or password." message for an unknown username and a wrong password.
 
 `behave.ini` skips scenarios tagged `@wip` by default. Each has an issue comment. To include only those scenarios:
 
 ```bash
 uv run --locked python manage.py behave --simple --tags=@wip
 ```
+
+`features/environment.py` makes every scenario send password reset emails right away instead of in a background thread, so steps can read them from Django's `mail.outbox`.
 
 No scenarios are tagged `@wip` right now. The duplicate-email scenario runs since #62 was fixed (#66, #71).
 
