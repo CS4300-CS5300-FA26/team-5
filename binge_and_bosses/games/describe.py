@@ -5,6 +5,7 @@
 """
 import hashlib
 import json
+from datetime import MAXYEAR
 
 from django.conf import settings
 from openai import OpenAI, OpenAIError
@@ -42,6 +43,9 @@ def _search(text):
     wanted = names and read_description(text, names)
     if not wanted:
         return None
+    for key in ("released_after", "released_before"):   # a typo year like 20200 can't become a date: ignore it
+        if wanted[key] is not None and not 1 <= wanted[key] < MAXYEAR:
+            wanted[key] = None
     filters = {kind: [names[kind][name] for name in wanted[kind] if name in names[kind]]
                for kind in igdb_client.VOCABULARY}
     filters.update(ids=None, released_after=wanted["released_after"], released_before=wanted["released_before"])

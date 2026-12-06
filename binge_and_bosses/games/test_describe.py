@@ -184,6 +184,15 @@ class DescribeTests(TestCase):
         self.assertIn("Like Stardew Valley", labels)
         self.assertIn("2018–2020", labels)
 
+    def test_years_that_cannot_be_dates_are_ignored(self):
+        self.wanted.update(released_after=0, released_before=20200)
+
+        _, labels = describe.search_by_description("games from before 20200")
+
+        filters = self.find_games.call_args.args[0]
+        self.assertEqual((filters["released_after"], filters["released_before"]), (None, None))
+        self.assertNotIn("20200 or earlier", labels)
+
     def test_a_named_game_without_similar_games_is_ignored(self):
         self.wanted["like_title"] = "Obscure Game"
         self.similar_games.return_value = []
