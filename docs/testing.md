@@ -44,7 +44,7 @@ uv run --locked coverage run --append manage.py behave --simple
 uv run --locked coverage report -m --fail-under=80
 ```
 
-`report -m` lists the line numbers in each file that neither suite ran. Those are what to test next. CI also checks that Django starts without dev packages, so `settings.py` only adds `behave_django` when it's installed.
+`report -m` lists the line numbers in each file that neither suite ran. Those are what to test next. CI also checks that Django starts the way production does: without dev packages and with `DEBUG=False`. It runs `manage.py check` and `collectstatic --dry-run`, so a setting that production needs but CI doesn't set fails CI instead of the Heroku build. Production has no dev packages, so `settings.py` only adds `behave_django` when it's installed.
 
 ## Cache isolation
 
