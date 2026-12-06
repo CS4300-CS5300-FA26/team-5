@@ -128,8 +128,8 @@ def game_search(request):
         games = last_search["games"]
     error = games is None
 
-    per_page = request.GET.get("per_page", "")
-    per_page = int(per_page) if per_page.isdigit() and int(per_page) in SEARCH_PAGE_SIZES else SEARCH_PAGE_SIZES[0]
+    sizes = {str(size): size for size in SEARCH_PAGE_SIZES}
+    per_page = sizes.get(request.GET.get("per_page"), SEARCH_PAGE_SIZES[0])
     page = Paginator(games or [], per_page).get_page(request.GET.get("page"))
 
     # Mark the results on this page that this player already owns

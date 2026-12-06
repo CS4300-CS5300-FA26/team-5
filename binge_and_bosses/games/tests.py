@@ -750,6 +750,7 @@ class SearchPageTests(TestCase):
         mock_search.return_value = self.many(23)
 
         self.assertEqual(len(self.cards(self.page(per_page=100000))), 10)
+        self.assertEqual(len(self.cards(self.page(per_page="²"))), 10)   # isdigit() is true, int() fails
         self.assertEqual(list(self.cards(self.page(page="last")))[0], "Game 1")
         self.assertEqual(list(self.cards(self.page(page=99)))[0], "Game 21")
 
