@@ -11,6 +11,8 @@ from django.test import TestCase
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 
+from games.models import Game
+
 User = get_user_model()
 
 class NavBarUnauthenticated(TestCase):
@@ -92,6 +94,15 @@ class NavBarSearchTests(TestCase):
             form = self.nav(reverse("game_search"), {"q": "zelda but darker", "mode": "describe"}).select_one("form")
 
         self.assertEqual(form.select_one('input[name="q"]')["value"], "zelda but darker")
+        self.assertTrue(form.select_one('input[name="mode"]').has_attr("checked"))
+
+    def test_a_game_opened_from_ai_picks_keeps_the_query_and_the_mode(self):
+        Game.objects.create(igdb_id=1, game_title="Celeste", game_description="", game_rating=4.0)
+
+        nav = self.nav(reverse("game_details", args=[1]), {"q": "a hard platformer", "mode": "describe"})
+        form = nav.select_one("form")
+
+        self.assertEqual(form.select_one('input[name="q"]')["value"], "a hard platformer")
         self.assertTrue(form.select_one('input[name="mode"]').has_attr("checked"))
 
     def test_other_pages_start_empty_in_title_mode(self):
