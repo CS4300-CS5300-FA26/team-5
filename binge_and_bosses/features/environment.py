@@ -3,6 +3,7 @@
     Steps read the fake games from context.fake_games (context.fake_game is the first one), and can
     change the answers through the mocks context.search_game and context.get_game_details.
     Search by description is faked too (context.search_by_description), so no scenario calls OpenAI.
+    Every scenario sends password reset emails right away, instead of in a background thread.
 """
 import copy
 from unittest.mock import Mock, patch
@@ -41,7 +42,17 @@ FAKE_GAMES = [
 ]
 
 
+def send_now(func, *args, **kwargs):
+    func(*args, **kwargs)
+
+
 def before_scenario(context, scenario):
+    # Password reset emails normally send in a background thread. Send them right away,
+    # so steps can read them from mail.outbox
+    mail_patcher = patch("authentication.forms.send_in_background", send_now)
+    mail_patcher.start()
+    context.add_cleanup(mail_patcher.stop)
+
     if "fake_igdb" not in scenario.effective_tags:
         return
     # A copy per scenario, so a step that edits a game can't leak into the next scenario
