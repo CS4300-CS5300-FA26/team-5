@@ -11,7 +11,7 @@ from django.test import TestCase, override_settings
 from .models import Game, Catalog
 from .catalog import get_or_import
 
-from unittest.mock import patch, Mock
+from unittest.mock import patch,Mock
 import redis
 import requests
 from django.conf import settings
@@ -26,6 +26,7 @@ from django.contrib.auth import get_user_model
 
 # Tests for the landing page (URL "/" -> index view -> games/index.html).
 class LandingPageTests(TestCase):
+
     def links(self, response, scope="main"):
         page = BeautifulSoup(response.content, "html.parser").select_one(scope)
         return {a.get_text(" ", strip=True): a["href"] for a in page.select("a[href]")}
@@ -49,14 +50,11 @@ class LandingPageTests(TestCase):
         page = BeautifulSoup(self.client.get(reverse("index")).content, "html.parser")
         covers = [img["src"] for img in page.select("main img.cover")]
 
-        self.assertEqual(
-            covers,
-            [
-                "https://images.igdb.com/igdb/image/upload/t_cover_big/coaknx.jpg",  # Hades II
-                "https://images.igdb.com/igdb/image/upload/t_cover_big/co9gam.jpg",  # Clair Obscur: Expedition 33
-                "https://images.igdb.com/igdb/image/upload/t_cover_big/cobebu.jpg",  # Hollow Knight: Silksong
-            ],
-        )
+        self.assertEqual(covers, [
+            "https://images.igdb.com/igdb/image/upload/t_cover_big/coaknx.jpg",   # Hades II
+            "https://images.igdb.com/igdb/image/upload/t_cover_big/co9gam.jpg",   # Clair Obscur: Expedition 33
+            "https://images.igdb.com/igdb/image/upload/t_cover_big/cobebu.jpg",   # Hollow Knight: Silksong
+        ])
         self.assertIn("IGDB", page.select_one("main").get_text())
 
     def test_demos_use_the_play_statuses_from_story_12(self):
@@ -108,10 +106,7 @@ class PlayerHomeTests(TestCase):
 
     def add(self, title, user=None, **entry):
         game = Game.objects.create(
-            igdb_id=self.next_igdb_id,
-            game_title=title,
-            game_description="",
-            game_rating=4.0,
+            igdb_id=self.next_igdb_id, game_title=title, game_description="", game_rating=4.0,
             game_image=f"https://media.example.com/{title}.jpg",
         )
         self.next_igdb_id += 1
@@ -160,7 +155,7 @@ class PlayerHomeTests(TestCase):
         self.add("Stardew Valley", user=ben)
         for player in (ben, cy):
             Catalog.objects.create(user=player, games=balatro)
-        for player in (ben, cy, self.user):  # the most popular, but you already have it
+        for player in (ben, cy, self.user):   # the most popular, but you already have it
             Catalog.objects.create(user=player, games=celeste)
         Catalog.objects.create(user=ben, games=hades)
 
@@ -174,9 +169,9 @@ class PlayerHomeTests(TestCase):
         self.assertEqual(rows[0]["href"], reverse("game_details", args=[balatro.igdb_id]))
 
     def test_popular_skips_games_without_an_id_to_link_to(self):
-        self.add("Hades II")  # the cards only show once your library has a game
+        self.add("Hades II")   # the cards only show once your library has a game
         ana = self.player("ana")
-        orphan = self.add("Saved by hand", user=ana).games  # e.g. added in the admin without an id
+        orphan = self.add("Saved by hand", user=ana).games   # e.g. added in the admin without an id
         orphan.igdb_id = None
         orphan.save()
 
@@ -211,7 +206,7 @@ class PlayerHomeTests(TestCase):
 
         self.assertIn("1 game", page.select_one(".home-library .hud").get_text())
         self.assertNotIn("Balatro", page.select_one(".home-recent").get_text())
-        self.assertIn("Balatro", page.select_one(".home-popular").get_text())  # suggested, not counted
+        self.assertIn("Balatro", page.select_one(".home-popular").get_text())   # suggested, not counted
 
     def test_empty_library_points_to_search(self):
         page = self.page()
@@ -222,6 +217,7 @@ class PlayerHomeTests(TestCase):
 
 # Dark mode: base.html gives every page a toggle and loads the script that applies the theme.
 class DarkModeToggleTests(TestCase):
+
     def test_every_page_has_a_dark_mode_toggle(self):
         for url in (reverse("index"), reverse("login"), reverse("signup")):
             with self.subTest(url=url):
@@ -237,6 +233,7 @@ class DarkModeToggleTests(TestCase):
 
 
 class BrandLogoTests(TestCase):
+
     def test_every_page_shows_the_logo_beside_the_app_name(self):
         for url in (reverse("index"), reverse("login"), reverse("signup")):
             with self.subTest(url=url):
@@ -249,14 +246,10 @@ class BrandLogoTests(TestCase):
                 self.assertEqual(brand.get_text(strip=True), "Binge and Bosses")
 
 
-@override_settings(
-    CACHES={
-        "default": {
-            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
-            "LOCATION": "igdb-client-tests",
-        }
-    }
-)
+@override_settings(CACHES={"default": {
+    "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+    "LOCATION": "igdb-client-tests",
+}})
 class IgdbClientTests(TestCase):
     """games/igdb_client.py: gets a Twitch token, queries IGDB and returns games in our own shape."""
 
@@ -264,7 +257,7 @@ class IgdbClientTests(TestCase):
         "id": 14593,
         "name": "Hollow Knight",
         "summary": "Forge your own path in Hollow Knight!",
-        "first_release_date": 1487894400,  # 2017-02-24 UTC
+        "first_release_date": 1487894400,   # 2017-02-24 UTC
         "total_rating": 92.4,
         "cover": {"id": 1, "image_id": "cobfzp"},
         "genres": [{"id": 8, "name": "Platform"}, {"id": 31, "name": "Adventure"}],
@@ -290,7 +283,7 @@ class IgdbClientTests(TestCase):
             response.status_code = self.api_status
             response.json.return_value = self.games
             if self.api_status == HTTPStatus.UNAUTHORIZED:
-                self.api_status = 200  # the next try, with a new token, works
+                self.api_status = 200   # the next try, with a new token, works
         response.raise_for_status.side_effect = (
             None if response.status_code < HTTPStatus.BAD_REQUEST else requests.HTTPError(str(response.status_code))
         )
@@ -302,21 +295,16 @@ class IgdbClientTests(TestCase):
     def test_search_returns_games_in_our_shape(self):
         games = igdb_client.search_game("hollow knight")
 
-        self.assertEqual(
-            games,
-            [
-                {
-                    "id": 14593,
-                    "name": "Hollow Knight",
-                    "summary": "Forge your own path in Hollow Knight!",
-                    "released": "2017-02-24",
-                    "rating": 4.62,
-                    "cover": "https://images.igdb.com/igdb/image/upload/t_cover_big/cobfzp.jpg",
-                    "genres": ["Platform", "Adventure"],
-                    "platforms": ["PC (Microsoft Windows)", "Nintendo Switch"],
-                }
-            ],
-        )
+        self.assertEqual(games, [{
+            "id": 14593,
+            "name": "Hollow Knight",
+            "summary": "Forge your own path in Hollow Knight!",
+            "released": "2017-02-24",
+            "rating": 4.62,
+            "cover": "https://images.igdb.com/igdb/image/upload/t_cover_big/cobfzp.jpg",
+            "genres": ["Platform", "Adventure"],
+            "platforms": ["PC (Microsoft Windows)", "Nintendo Switch"],
+        }])
 
     def test_search_sends_the_title_credentials_and_release_filter(self):
         igdb_client.search_game("hollow knight")
@@ -332,7 +320,7 @@ class IgdbClientTests(TestCase):
 
         self.assertIn('search "say \\"hi\\" \\\\o/";', self.api_calls()[0].kwargs["data"])
 
-    def test_search_puts_the_most_rated_matches_first_and_keeps_five(self):
+    def test_search_puts_the_most_rated_matches_first_and_keeps_them_all(self):
         # IGDB ranks by text match only, so a fan game can come before the real one
         counts = [0, 2348, 111, None, 5, 40, 0]
         self.games = [{"id": i, "name": f"Game {i}", "total_rating_count": n} for i, n in enumerate(counts)]
@@ -340,27 +328,16 @@ class IgdbClientTests(TestCase):
 
         games = igdb_client.search_game("game")
 
-        self.assertEqual([g["id"] for g in games], [1, 2, 5, 4, 0])
-        self.assertIn("limit 20;", self.api_calls()[0].kwargs["data"])
+        self.assertEqual([g["id"] for g in games], [1, 2, 5, 4, 0, 3, 6])
+        self.assertIn("limit 500;", self.api_calls()[0].kwargs["data"])
 
     def test_missing_fields_get_empty_values(self):
         self.games = [{"id": 1, "name": "Mystery"}]
 
-        self.assertEqual(
-            igdb_client.search_game("mystery"),
-            [
-                {
-                    "id": 1,
-                    "name": "Mystery",
-                    "summary": "",
-                    "released": None,
-                    "rating": None,
-                    "cover": "",
-                    "genres": [],
-                    "platforms": [],
-                }
-            ],
-        )
+        self.assertEqual(igdb_client.search_game("mystery"), [{
+            "id": 1, "name": "Mystery", "summary": "", "released": None, "rating": None,
+            "cover": "", "genres": [], "platforms": [],
+        }])
 
     def test_token_is_reused_until_it_expires(self):
         igdb_client.search_game("hollow knight")
@@ -477,99 +454,97 @@ class IgdbClientTests(TestCase):
 
 
 class GameSearchandDetailsViewTests(TestCase):
-    @patch("games.views.search_game")
-    def test_game_search_view(self, mock_search_game):
+
+    @patch('games.views.search_game')
+    def test_game_search_view(self,mock_search_game):
 
         mock_search_game.return_value = [
-            {"id": 1, "name": "Minecraft", "cover": "", "released": None},
-            {"id": 2, "name": "Minecraft Pocket Edition", "cover": "", "released": None},
+            {'id': 1, 'name': 'Minecraft', 'cover': '', 'released': None},
+            {'id': 2, 'name': 'Minecraft Pocket Edition', 'cover': '', 'released': None}
         ]
 
-        response = self.client.get("/search/?q=Minecraft")
+        response = self.client.get('/search/?q=Minecraft')
 
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code,200)
 
         mock_search_game.assert_called_once_with("Minecraft")
 
-        self.assertContains(response, "Minecraft")
-        self.assertContains(response, "Minecraft Pocket Edition")
+        self.assertContains(response,"Minecraft")
+        self.assertContains(response,"Minecraft Pocket Edition")
 
-    @patch("games.views.search_game")
+    @patch('games.views.search_game')
     def test_search_api_failure(self, mock_search_game):
         mock_search_game.return_value = None
 
-        response = self.client.get("/search/?q=Minecraft")
+        response = self.client.get('/search/?q=Minecraft')
 
         self.assertEqual(response.status_code, 200)
-        self.assertTrue(response.context["error"])
-        self.assertEqual(response.context["games"], [])
+        self.assertTrue(response.context['error'])
+        self.assertEqual(list(response.context['page']), [])
 
-    @patch("games.views.search_game")
+    @patch('games.views.search_game')
     def test_search_failure_shows_last_results_for_same_query(self, mock_search_game):
         mock_search_game.return_value = [
-            {"id": 1, "name": "Minecraft", "cover": "https://example.com/m.jpg", "released": None},
+            {'id': 1, 'name': 'Minecraft', 'cover': 'https://example.com/m.jpg', 'released': None},
         ]
-        self.client.get("/search/?q=Minecraft")
+        self.client.get('/search/?q=Minecraft')
         mock_search_game.return_value = None
 
-        response = self.client.get("/search/?q=Minecraft")
+        response = self.client.get('/search/?q=Minecraft')
 
-        self.assertFalse(response.context["error"])
-        self.assertContains(response, "Minecraft")
-        self.assertContains(response, "https://example.com/m.jpg")
+        self.assertFalse(response.context['error'])
+        self.assertContains(response, 'Minecraft')
+        self.assertContains(response, 'https://example.com/m.jpg')
 
-        response = self.client.get("/search/?q=Zelda")
+        response = self.client.get('/search/?q=Zelda')
 
-        self.assertTrue(response.context["error"])
-        self.assertEqual(response.context["games"], [])
+        self.assertTrue(response.context['error'])
+        self.assertEqual(list(response.context['page']), [])
 
-    @patch("games.views.search_game")
+    @patch('games.views.search_game')
     def test_search_links_preserve_encoded_query(self, mock_search_game):
-        mock_search_game.return_value = [{"id": 1, "name": "Pokemon Red", "cover": "", "released": None}]
+        mock_search_game.return_value = [{'id': 1, 'name': 'Pokemon Red', 'cover': '', 'released': None}]
 
-        response = self.client.get(reverse("game_search"), {"q": "Pokémon & Red/Blue"})
+        response = self.client.get(reverse('game_search'), {'q': 'Pokémon & Red/Blue'})
 
-        self.assertContains(response, 'href="/1/?q=Pok%C3%A9mon%20%26%20Red%2FBlue"')
+        link = BeautifulSoup(response.content, 'html.parser').find('a', string='Pokemon Red')
+        self.assertEqual(link['href'], '/1/?q=Pok%C3%A9mon+%26+Red%2FBlue&per_page=10&page=1')
 
-    @patch("games.catalog.get_game_details")
-    def test_game_details_view_for_new_games_not_in_database(self, mock_search_game_detail):
+    @patch('games.catalog.get_game_details')
+    def test_game_details_view_for_new_games_not_in_database(self,mock_search_game_detail):
 
         mock_search_game_detail.return_value = {
-            "id": 1,
-            "name": "Minecraft",
-            "summary": "",
-            "rating": None,
-            "cover": "",
-            "released": "2011-11-18",
-            "genres": ["Action", "Adventure"],
-            "platforms": ["PC (Microsoft Windows)"],
+            'id':1,
+            'name':'Minecraft',
+            'summary':'',
+            'rating':None,
+            'cover':'',
+            'released':'2011-11-18',
+            'genres': ['Action', 'Adventure'],
+            'platforms': ['PC (Microsoft Windows)'],
         }
 
-        response = self.client.get("/1/")
+        response = self.client.get('/1/')
 
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code,200)
 
         mock_search_game_detail.assert_called_once_with(1)
 
-        self.assertContains(response, "Minecraft")
+        self.assertContains(response,"Minecraft")
         self.assertTrue(Game.objects.filter(igdb_id=1).exists())
-        self.assertContains(response, "Nov 18, 2011")
-        self.assertContains(response, "Action, Adventure")
-        self.assertContains(response, "PC (Microsoft Windows)")
+        self.assertContains(response,'Nov 18, 2011')
+        self.assertContains(response, 'Action, Adventure')
+        self.assertContains(response, 'PC (Microsoft Windows)')
 
-    @patch("games.catalog.get_game_details")
-    def test_game_details_view_when_game_is_in_database(self, mock_details):
+    @patch('games.catalog.get_game_details')
+    def test_game_details_view_when_game_is_in_database(self,mock_details):
 
         Game.objects.create(
-            igdb_id=1,
-            game_title="Minecraft",
-            game_description="Build things.",
-            game_rating=4.5,
-            game_genre="Sandbox",
-            game_platforms="PC",
+        igdb_id=1, game_title="Minecraft", game_description="Build things.",
+        game_rating=4.5, game_genre="Sandbox", game_platforms="PC",
         )
 
-        response = self.client.get(reverse("game_details", args=[1]))
+        response = self.client.get(reverse('game_details', args=[1]))
 
         mock_details.assert_not_called()
         self.assertContains(response, "Minecraft")
@@ -577,64 +552,56 @@ class GameSearchandDetailsViewTests(TestCase):
         self.assertContains(response, "Sandbox")
         self.assertContains(response, "PC")
 
-    @patch("games.catalog.get_game_details")
+    @patch('games.catalog.get_game_details')
     def test_details_api_failure(self, mock_get_game_details):
 
         mock_get_game_details.return_value = None
 
-        response = self.client.get("/1/")
+        response = self.client.get('/1/')
 
         self.assertEqual(response.status_code, 200)
 
         mock_get_game_details.assert_called_once_with(1)
 
-        self.assertTrue(response.context["error"])
-        self.assertIsNone(response.context["game"])
-        self.assertContains(response, "Could not load game details. Try again.")
+        self.assertTrue(response.context['error'])
+        self.assertIsNone(response.context['game'])
+        self.assertContains(response, 'Could not load game details. Try again.')
 
-    @patch("games.views.search_game")
-    @patch("games.catalog.get_game_details")
+    @patch('games.views.search_game')
+    @patch('games.catalog.get_game_details')
     def test_details_failure_returns_to_search_with_message(self, mock_details, mock_search):
         mock_details.return_value = None
-        mock_search.return_value = [{"id": 1, "name": "Pokemon Red", "cover": "", "released": None}]
+        mock_search.return_value = [{'id': 1, 'name': 'Pokemon Red', 'cover': '', 'released': None}]
 
-        response = self.client.get(reverse("game_details", args=[1]), {"q": "Pokémon & Red/Blue"}, follow=True)
+        response = self.client.get(
+            reverse('game_details', args=[1]), {'q': 'Pokémon & Red/Blue', 'per_page': 25, 'page': 2}, follow=True
+        )
 
-        self.assertRedirects(response, "/search/?q=Pok%C3%A9mon%20%26%20Red%2FBlue")
-        self.assertContains(response, "Could not load game details. Try again.")
-        self.assertContains(response, "Pokemon Red")
-        shown_messages = list(response.context["messages"])
+        self.assertRedirects(response, '/search/?q=Pok%C3%A9mon+%26+Red%2FBlue&per_page=25&page=2')
+        self.assertContains(response, 'Could not load game details. Try again.')
+        self.assertContains(response, 'Pokemon Red')
+        shown_messages = list(response.context['messages'])
         self.assertEqual(len(shown_messages), 1)
         self.assertEqual(shown_messages[0].level, messages.ERROR)
-        mock_search.assert_called_once_with("Pokémon & Red/Blue")
+        mock_search.assert_called_once_with('Pokémon & Red/Blue')
 
-    @patch("games.catalog.get_game_details")
+    @patch('games.catalog.get_game_details')
     def test_missing_cover_uses_placeholder(self, mock_details):
         mock_details.return_value = {
-            "id": 1,
-            "name": "Pokemon Red",
-            "summary": "",
-            "rating": None,
-            "cover": "",
-            "released": None,
-            "genres": [],
-            "platforms": [],
+            'id': 1, 'name': 'Pokemon Red', 'summary': '', 'rating': None, 'cover': '',
+            'released': None, 'genres': [], 'platforms': [],
         }
 
-        response = self.client.get(reverse("game_details", args=[1]))
+        response = self.client.get(reverse('game_details', args=[1]))
 
-        page = BeautifulSoup(response.content, "html.parser")
-        self.assertIsNotNone(
-            page.find(
-                "img",
-                attrs={
-                    "src": "/static/games/cover-placeholder.svg",
-                    "alt": "No cover available",
-                },
-            )
-        )
-        self.assertContains(response, "No description available")
-        self.assertIsNotNone(finders.find("games/cover-placeholder.svg"))
+        page = BeautifulSoup(response.content, 'html.parser')
+        self.assertIsNotNone(page.find('img', attrs={
+            'src': '/static/games/cover-placeholder.svg',
+            'alt': 'No cover available',
+        }))
+        self.assertContains(response, 'No description available')
+        self.assertIsNotNone(finders.find('games/cover-placeholder.svg'))
+
 
 
 @patch("games.views.search_game")
@@ -646,10 +613,13 @@ class SearchPageTests(TestCase):
         {"id": 2, "name": "Celeste Classic", "released": None, "cover": ""},
     ]
 
-    def page(self, query="Celeste"):
-        response = self.client.get(reverse("game_search"), {"q": query} if query else {})
+    def page(self, query="Celeste", **params):
+        response = self.client.get(reverse("game_search"), {"q": query, **params} if query else {})
         self.assertEqual(response.status_code, 200)
         return BeautifulSoup(response.content, "html.parser").select_one("main")
+
+    def many(self, count):
+        return [{"id": i, "name": f"Game {i}", "released": None, "cover": ""} for i in range(1, count + 1)]
 
     def cards(self, page):
         return {card.h2.get_text(strip=True): card for card in page.select("article")}
@@ -709,6 +679,89 @@ class SearchPageTests(TestCase):
 
         self.assertIn("Could not load games. Try again.", alert.get_text())
 
+    def test_first_ten_results_show_by_default(self, mock_search):
+        mock_search.return_value = self.many(23)
+
+        page = self.page()
+
+        self.assertEqual(list(self.cards(page)), [f"Game {i}" for i in range(1, 11)])
+        self.assertIn("1–10 of 23 results", page.select_one(".search-count").get_text())
+        self.assertEqual(page.select_one('select[name="per_page"] option[selected]')["value"], "10")
+        self.assertIn("of 3", page.select_one(".search-pages").get_text())
+        self.assertEqual(page.select_one('.search-pages input[name="page"]')["value"], "1")
+
+    def test_next_page_shows_the_next_results(self, mock_search):
+        mock_search.return_value = self.many(23)
+
+        page = self.page(page=3)
+
+        self.assertEqual(list(self.cards(page)), [f"Game {i}" for i in range(21, 24)])
+        self.assertIn("21–23 of 23 results", page.select_one(".search-count").get_text())
+
+    def test_page_links_keep_the_query_and_page_size(self, mock_search):
+        mock_search.return_value = self.many(60)
+
+        nav = self.page(query="Game & more", page=2, per_page=25).select_one(".search-pages")
+        links = {a.get_text(strip=True): a["href"] for a in nav.select("a")}
+
+        self.assertEqual(links["‹ Previous"], "?q=Game+%26+more&per_page=25&page=1")
+        self.assertEqual(links["Next ›"], "?q=Game+%26+more&per_page=25&page=3")
+
+    def test_game_links_remember_the_results_page(self, mock_search):
+        mock_search.return_value = self.many(60)
+
+        link = self.page(query="Game", page=2, per_page=25).find("a", string="Game 26")
+
+        self.assertEqual(link["href"], "/26/?q=Game&per_page=25&page=2")
+
+    def test_page_buttons_stay_put_and_are_disabled_at_the_ends(self, mock_search):
+        mock_search.return_value = self.many(23)
+
+        for number, links in [(1, ["Next ›"]), (2, ["‹ Previous", "Next ›"]), (3, ["‹ Previous"])]:
+            nav = self.page(page=number).select_one(".search-pages")
+            # Both buttons are always there; at the ends one is shown but isn't a link
+            self.assertEqual(
+                [b.get_text(strip=True) for b in nav.select(".search-page-button")], ["‹ Previous", "Next ›"],
+            )
+            self.assertEqual([a.get_text(strip=True) for a in nav.select("a")], links)
+
+    def test_page_box_jumps_to_a_typed_page(self, mock_search):
+        mock_search.return_value = self.many(60)
+
+        form = self.page(query="Game & more", page=2, per_page=25).select_one(".search-pages form")
+        box = form.select_one('input[name="page"]')
+
+        self.assertEqual((box["type"], box["min"], box["max"], box["value"]), ("number", "1", "3", "2"))
+        self.assertIsNotNone(form.find("label", attrs={"for": box["id"]}))
+        self.assertEqual(form.select_one('input[name="q"]')["value"], "Game & more")
+        self.assertEqual(form.select_one('input[name="per_page"]')["value"], "25")
+
+    def test_page_size_menu_shows_more_results(self, mock_search):
+        mock_search.return_value = self.many(60)
+
+        page = self.page(per_page=50)
+
+        self.assertEqual(len(self.cards(page)), 50)
+        form = page.select_one("form.search-size")
+        self.assertEqual(form.select_one('input[name="q"]')["value"], "Celeste")
+        self.assertEqual([o["value"] for o in form.select("option")], ["10", "25", "50", "100"])
+
+    def test_unknown_page_size_or_page_falls_back(self, mock_search):
+        mock_search.return_value = self.many(23)
+
+        self.assertEqual(len(self.cards(self.page(per_page=100000))), 10)
+        self.assertEqual(len(self.cards(self.page(per_page="²"))), 10)   # isdigit() is true, int() fails
+        self.assertEqual(list(self.cards(self.page(page="last")))[0], "Game 1")
+        self.assertEqual(list(self.cards(self.page(page=99)))[0], "Game 21")
+
+    def test_one_page_of_results_has_no_page_links(self, mock_search):
+        mock_search.return_value = self.RESULTS
+
+        page = self.page()
+
+        self.assertIsNone(page.select_one(".search-pages"))
+        self.assertIn("2 results", page.select_one(".search-count").get_text())
+
     def test_empty_search_shows_no_results_or_count(self, mock_search):
         page = self.page(query="")
 
@@ -720,6 +773,7 @@ class SearchPageTests(TestCase):
 # Tests that the library page displays correctly and that logged out users
 # are redirected to the login page when visiting.
 class LibraryPageTests(TestCase):
+
     def setUp(self):
         self.user = get_user_model().objects.create_user(
             username="user_b", email="user_b@example.com", password="TesTINGp#ass0r0d"
@@ -728,10 +782,7 @@ class LibraryPageTests(TestCase):
 
     def add(self, title, user=None, **entry):
         game = Game.objects.create(
-            igdb_id=self.next_igdb_id,
-            game_title=title,
-            game_description="",
-            game_rating=4.0,
+            igdb_id=self.next_igdb_id, game_title=title, game_description="", game_rating=4.0,
         )
         self.next_igdb_id += 1
         return Catalog.objects.create(user=user or self.user, games=game, **entry)
@@ -843,9 +894,9 @@ class LibraryPageTests(TestCase):
     def test_logout_is_only_in_the_nav_bar(self):
         self.assertIsNone(self.page().find("form", action=reverse("logout")))
 
-
 # Test that Catalog's get_or_import method works as expected
 class CatalogGetOrImportTests(TestCase):
+
     @patch("games.catalog.get_game_details")
     def test_returns_existing_game_without_calling_igdb(self, mock_details):
         existing = Game.objects.create(
@@ -919,8 +970,8 @@ class CatalogGetOrImportTests(TestCase):
         self.assertEqual(game.game_genre, "")
         self.assertEqual(game.game_platforms, "")
 
-
 class AddToLibraryViewTests(TestCase):
+
     def setUp(self):
         self.user = get_user_model().objects.create_user(
             username="player1", email="player1@example.com", password="testpassword123"
@@ -975,12 +1026,10 @@ class AddToLibraryViewTests(TestCase):
         self.assertRedirects(response, f"{reverse('login')}?next={url}")
         self.assertEqual(Catalog.objects.count(), 0)
 
+
     def test_catalog_rejects_duplicate_user_and_game(self):
         game = Game.objects.create(
-            igdb_id=10,
-            game_title="Portal",
-            game_description="A puzzle game.",
-            game_rating=4.7,
+            igdb_id=10, game_title="Portal", game_description="A puzzle game.", game_rating=4.7,
         )
         Catalog.objects.create(user=self.user, games=game)
 
@@ -988,8 +1037,8 @@ class AddToLibraryViewTests(TestCase):
             with transaction.atomic():
                 Catalog.objects.create(user=self.user, games=game)
 
-
 class RemoveFromLibraryViewTests(TestCase):
+
     def setUp(self):
         self.user = get_user_model().objects.create_user(
             username="player1", email="player1@example.com", password="testpassword123"
@@ -1044,14 +1093,9 @@ class DetailsPageTests(TestCase):
     """The game page: cover and facts from IGDB, our players' average, and the player's own save file."""
 
     GAME = {
-        "id": 42,
-        "name": "Portal",
-        "summary": "A puzzle game with portals.",
-        "released": "2007-10-10",
-        "rating": 4.5,
-        "cover": "https://images.example.com/portal.jpg",
-        "genres": ["Puzzle", "Shooter"],
-        "platforms": ["PC (Microsoft Windows)", "Xbox 360"],
+        "id": 42, "name": "Portal", "summary": "A puzzle game with portals.", "released": "2007-10-10",
+        "rating": 4.5, "cover": "https://images.example.com/portal.jpg",
+        "genres": ["Puzzle", "Shooter"], "platforms": ["PC (Microsoft Windows)", "Xbox 360"],
     }
 
     def setUp(self):
@@ -1059,7 +1103,7 @@ class DetailsPageTests(TestCase):
         self.details = patcher.start()
         self.addCleanup(patcher.stop)
         self.user = get_user_model().objects.create_user(username="player", email="player@example.com")
-        self.game = get_or_import(42)  # saved from the fake IGDB answer, as the first visit would
+        self.game = get_or_import(42)   # saved from the fake IGDB answer, as the first visit would
 
     def page(self, **params):
         response = self.client.get(reverse("game_details", args=[42]), params)
@@ -1157,9 +1201,11 @@ class DetailsPageTests(TestCase):
         self.assertIn("Rating: 4/5", review.get_text())
 
     def test_back_link_returns_to_the_search(self):
-        link = self.page(q="portal & co").find("a", string=lambda t: t and "Back to results" in t)
+        link = self.page(q="portal & co", per_page=25, page=3).find(
+            "a", string=lambda t: t and "Back to results" in t
+        )
 
-        self.assertEqual(link["href"], "/search/?q=portal%20%26%20co")
+        self.assertEqual(link["href"], "/search/?q=portal+%26+co&per_page=25&page=3")
 
     def test_no_back_link_without_a_search(self):
         self.assertIsNone(self.page().find("a", string=lambda t: t and "Back to results" in t))
@@ -1176,13 +1222,11 @@ class DetailsPageTests(TestCase):
 
 
 class ReviewTests(TestCase):
+
     def setUp(self):
         self.user = get_user_model().objects.create_user(username="player", email="player@example.com")
         self.game = Game.objects.create(
-            igdb_id=42,
-            game_title="Portal",
-            game_description="Puzzles.",
-            game_rating=4.7,
+            igdb_id=42, game_title="Portal", game_description="Puzzles.", game_rating=4.7,
         )
         self.entry = Catalog.objects.create(user=self.user, games=self.game)
         self.client.force_login(self.user)
@@ -1191,9 +1235,9 @@ class ReviewTests(TestCase):
         self.addCleanup(patcher.stop)
 
     def save_review(self, rating="", review="", status=Catalog.Status.NOT_STARTED, **kwargs):
-        return self.client.post(
-            reverse("save_review", args=[42]), {"rating": rating, "review": review, "status": status}, **kwargs
-        )
+        return self.client.post(reverse("save_review", args=[42]), {
+            "rating": rating, "review": review, "status": status
+        }, **kwargs)
 
     def assert_entry(self, rating, review, edited, status=Catalog.Status.NOT_STARTED):
         self.entry.refresh_from_db()
@@ -1253,12 +1297,9 @@ class ReviewTests(TestCase):
                 self.assertRedirects(response, reverse("game_details", args=[42]))
                 self.assertContains(response, "Pick a rating from 1 to 5.")
                 shown = list(response.context["messages"])
-                self.assertEqual(
-                    [(m.level, str(m)) for m in shown],
-                    [
-                        (messages.ERROR, "Pick a rating from 1 to 5."),
-                    ],
-                )
+                self.assertEqual([(m.level, str(m)) for m in shown], [
+                    (messages.ERROR, "Pick a rating from 1 to 5."),
+                ])
                 self.assert_entry(3, "Keep this.", True)
 
     def test_database_rejects_out_of_range_rating(self):
@@ -1304,16 +1345,9 @@ class ReviewTests(TestCase):
     def test_user_cannot_change_another_users_entry(self):
         other = get_user_model().objects.create_user(username="other", email="other@example.com")
         entry = Catalog.objects.create(user=other, games=self.game, rating=2, review="Their review.")
-        response = self.client.post(
-            reverse("save_review", args=[42]),
-            {
-                "rating": 5,
-                "review": "My review.",
-                "status": Catalog.Status.COMPLETED,
-                "user": other.pk,
-                "id": entry.pk,
-            },
-        )
+        response = self.client.post(reverse("save_review", args=[42]), {
+            "rating": 5, "review": "My review.", "status": Catalog.Status.COMPLETED, "user": other.pk, "id": entry.pk,
+        })
         self.assertRedirects(response, reverse("game_details", args=[42]))
         self.assert_entry(5, "My review.", False, status=Catalog.Status.COMPLETED)
         self.entry.delete()
@@ -1419,10 +1453,14 @@ class ReviewTests(TestCase):
                 self.entry.status = Catalog.Status.NOT_STARTED
                 self.entry.save()
 
-                response = self.save_review(4, "Keep this.", status=Catalog.Status.COMPLETED)
+                response = self.save_review(
+                    4, "Keep this.", status=Catalog.Status.COMPLETED
+                )
 
                 self.assertRedirects(response, reverse("game_details", args=[42]))
-                self.assert_entry(4, "Keep this.", edited, status=Catalog.Status.COMPLETED)
+                self.assert_entry(
+                    4, "Keep this.", edited, status=Catalog.Status.COMPLETED
+                )
 
     def test_missing_or_invalid_status_changes_nothing(self):
         self.entry.rating, self.entry.review = 3, "Keep this."
@@ -1440,4 +1478,6 @@ class ReviewTests(TestCase):
 
                 self.assertRedirects(response, reverse("game_details", args=[42]))
                 self.assertContains(response, "Pick a valid play status.")
-                self.assert_entry(3, "Keep this.", True, status=Catalog.Status.PLAYING)
+                self.assert_entry(
+                    3, "Keep this.", True, status=Catalog.Status.PLAYING
+                )

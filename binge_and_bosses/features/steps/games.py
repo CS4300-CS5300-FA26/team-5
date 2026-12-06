@@ -1,8 +1,7 @@
 """
-Steps for searching and opening game details (stories #9 and #10).
-IGDB is faked in environment.py for scenarios tagged @fake_igdb.
+    Steps for searching and opening game details (stories #9 and #10).
+    IGDB is faked in environment.py for scenarios tagged @fake_igdb.
 """
-
 from behave import given, when, then
 from bs4 import BeautifulSoup
 from django.urls import reverse
@@ -34,15 +33,9 @@ def matching_titles_and_covers(context):
     context.test.assertTrue(matching_games(context), "No fake game matches the search")
     for game in matching_games(context):
         context.test.assertContains(context.response, game["name"])
-        context.test.assertIsNotNone(
-            page.find(
-                "img",
-                attrs={
-                    "src": game["cover"],
-                    "alt": game["name"],
-                },
-            )
-        )
+        context.test.assertIsNotNone(page.find("img", attrs={
+            "src": game["cover"], "alt": game["name"],
+        }))
 
 
 @given("search results are on the screen")
@@ -72,15 +65,9 @@ def click_game(context):
 def game_details(context):
     context.test.assertContains(context.response, context.game["name"])
     page = BeautifulSoup(context.response.content, "html.parser")
-    context.test.assertIsNotNone(
-        page.find(
-            "img",
-            attrs={
-                "src": context.game["cover"],
-                "alt": context.game["name"],
-            },
-        )
-    )
+    context.test.assertIsNotNone(page.find("img", attrs={
+        "src": context.game["cover"], "alt": context.game["name"],
+    }))
     context.test.assertContains(context.response, context.game["summary"])
     for name in context.game["genres"] + context.game["platforms"]:
         context.test.assertContains(context.response, name)
@@ -88,7 +75,9 @@ def game_details(context):
 
 @then("I stay on the search results")
 def stay_on_search_results(context):
-    context.test.assertRedirects(context.response, reverse("game_search", query={"q": context.query}))
+    context.test.assertRedirects(
+        context.response, reverse("game_search", query={"q": context.query, "per_page": 10, "page": 1}),
+    )
     matching_titles_and_covers(context)
 
 
@@ -106,12 +95,34 @@ def open_details(context):
 @then("I see a default cover")
 def default_cover(context):
     page = BeautifulSoup(context.response.content, "html.parser")
-    context.test.assertIsNotNone(
-        page.find(
-            "img",
-            attrs={
-                "src": "/static/games/cover-placeholder.svg",
-                "alt": "No cover available",
-            },
-        )
-    )
+    context.test.assertIsNotNone(page.find("img", attrs={
+        "src": "/static/games/cover-placeholder.svg", "alt": "No cover available",
+    }))
+
+
+@given('IGDB has {count:d} games matching "{query}"')
+def many_matches(context, count, query):
+    context.fake_games = [
+        {"id": i, "name": f"{query} {i}", "released": None, "cover": ""} for i in range(1, count + 1)
+    ]
+
+
+@when("I choose to show {per_page:d} results per page")
+def choose_page_size(context, per_page):
+    context.response = context.test.client.get(reverse("game_search"), {"q": context.query, "per_page": per_page})
+
+
+@then("I see results {first:d} to {last:d} of {total:d}")
+def see_results(context, first, last, total):
+    page = BeautifulSoup(context.response.content, "html.parser")
+    titles = [link.get_text(strip=True) for link in page.select("article h2 a")]
+    context.test.assertEqual(titles, [f"{context.query} {i}" for i in range(first, last + 1)])
+    context.test.assertIn(f"{first}–{last} of {total} results", page.select_one(".search-count").get_text())
+
+
+@when("I go to page {number:d}")
+def go_to_page(context, number):
+    form = BeautifulSoup(context.response.content, "html.parser").select_one(".search-pages form")
+    context.test.assertIsNotNone(form, "No page box on the search results")
+    fields = {field["name"]: field.get("value", "") for field in form.select("input[name]")}
+    context.response = context.test.client.get(reverse("game_search"), {**fields, "page": number})

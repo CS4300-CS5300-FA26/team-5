@@ -1,10 +1,9 @@
 """
-Game data from IGDB (igdb.com). Twitch issues the access token: we cache it until shortly
-before it expires, and get a new one if IGDB rejects it. Both functions return games in our
-own shape (see _game), or None when IGDB or Twitch can't be reached. If Redis is down, they
-skip the cache and call IGDB directly.
+    Game data from IGDB (igdb.com). Twitch issues the access token: we cache it until shortly
+    before it expires, and get a new one if IGDB rejects it. Both functions return games in our
+    own shape (see _game), or None when IGDB or Twitch can't be reached. If Redis is down, they
+    skip the cache and call IGDB directly.
 """
-
 import hashlib
 import logging
 from datetime import datetime, timezone
@@ -21,7 +20,8 @@ TOKEN_URL = "https://id.twitch.tv/oauth2/token"
 API_URL = "https://api.igdb.com/v4/games"
 COVER_URL = "https://images.igdb.com/igdb/image/upload/t_cover_big/{}.jpg"
 TOKEN_CACHE_KEY = "igdb_access_token"
-NOT_CACHED = object()  # tells a cache miss apart from a cached None
+SEARCH_LIMIT = 500   # the most IGDB returns for one query
+NOT_CACHED = object()   # tells a cache miss apart from a cached None
 FIELDS = "name,summary,first_release_date,total_rating,cover.image_id,genres.name,platforms.name"
 # Main games, standalone expansions, remakes, remasters, expanded games and ports.
 # Leaves out mods, DLC, bundles and alternate editions (version_parent), which crowd out the real game.
@@ -29,19 +29,20 @@ RELEASES_ONLY = "where game_type = (0,4,8,9,10,11) & version_parent = null"
 
 
 def search_game(game_name):
-    """The 5 best-known games matching the title. IGDB ranks matches by text alone, which can put a
-    fan game or an obscure namesake first, so we fetch 20 and sort them by how many ratings they have."""
+    """Every game matching the title (up to SEARCH_LIMIT), best-known first. IGDB ranks matches by
+    text alone, which can put a fan game or an obscure namesake first, so we sort them by how many
+    ratings they have."""
     title = game_name.replace("\\", "\\\\").replace('"', '\\"')
     cache_key = search_cache_key(game_name)
 
     games_search = _cache_get(cache_key)
 
     if games_search is None:
-        games = _query(f'search "{title}"; fields {FIELDS},total_rating_count; {RELEASES_ONLY}; limit 20;')
+        games = _query(f'search "{title}"; fields {FIELDS},total_rating_count; {RELEASES_ONLY}; limit {SEARCH_LIMIT};')
         if games is None:
             return None
         games.sort(key=lambda game: game.get("total_rating_count", 0), reverse=True)
-        game_search_result = [_game(game) for game in games[:5]]
+        game_search_result = [_game(game) for game in games]
         _cache_set(cache_key, game_search_result, 3600)
         return game_search_result
 
@@ -50,9 +51,10 @@ def search_game(game_name):
 
 def search_cache_key(game_name):
     """IGDB matches titles regardless of case, so "Hollow Knight" and "hollow knight " share one entry.
-    The hash keeps the key short and free of spaces, whatever the user typed."""
+    The hash keeps the key short and free of spaces, whatever the user typed. "All": older entries
+    under SearchGame_ held only the top 5."""
     normalized = game_name.strip().lower()
-    return f"SearchGame_{hashlib.sha256(normalized.encode()).hexdigest()}"
+    return f"SearchGameAll_{hashlib.sha256(normalized.encode()).hexdigest()}"
 
 
 def get_game_details(game_id):
@@ -62,7 +64,7 @@ def get_game_details(game_id):
     game = _cache_get(cache_key, NOT_CACHED)
     if game is NOT_CACHED:
         games = _query(f"fields {FIELDS}; where id = {int(game_id)};")
-        if games is None:  # IGDB failed: don't cache that as "no such game"
+        if games is None:   # IGDB failed: don't cache that as "no such game"
             return None
         game = _game(games[0]) if games else None
         _cache_set(cache_key, game, 3600)
@@ -72,7 +74,7 @@ def get_game_details(game_id):
 def _query(body):
     try:
         response = _post(body, _token())
-        if response.status_code == HTTPStatus.UNAUTHORIZED:  # the token was revoked or expired early
+        if response.status_code == HTTPStatus.UNAUTHORIZED:   # the token was revoked or expired early
             response = _post(body, _token(refresh=True))
         response.raise_for_status()
         return response.json()
@@ -81,29 +83,20 @@ def _query(body):
 
 
 def _post(body, token):
-    return requests.post(
-        API_URL,
-        data=body,
-        timeout=10,
-        headers={
-            "Client-ID": settings.IGDB_CLIENT_ID,
-            "Authorization": f"Bearer {token}",
-        },
-    )
+    return requests.post(API_URL, data=body, timeout=10, headers={
+        "Client-ID": settings.IGDB_CLIENT_ID,
+        "Authorization": f"Bearer {token}",
+    })
 
 
 def _token(refresh=False):
     token = None if refresh else _cache_get(TOKEN_CACHE_KEY)
     if token is None:
-        response = requests.post(
-            TOKEN_URL,
-            timeout=10,
-            params={
-                "client_id": settings.IGDB_CLIENT_ID,
-                "client_secret": settings.IGDB_CLIENT_SECRET,
-                "grant_type": "client_credentials",
-            },
-        )
+        response = requests.post(TOKEN_URL, timeout=10, params={
+            "client_id": settings.IGDB_CLIENT_ID,
+            "client_secret": settings.IGDB_CLIENT_SECRET,
+            "grant_type": "client_credentials",
+        })
         response.raise_for_status()
         data = response.json()
         token = data["access_token"]
@@ -136,7 +129,7 @@ def _game(data):
         "name": data.get("name", ""),
         "summary": data.get("summary", ""),
         "released": datetime.fromtimestamp(released, timezone.utc).date().isoformat() if released else None,
-        "rating": round(rating / 20, 2) if rating is not None else None,  # IGDB rates 0-100; we use 0-5
+        "rating": round(rating / 20, 2) if rating is not None else None,   # IGDB rates 0-100; we use 0-5
         "cover": COVER_URL.format(cover["image_id"]) if cover else "",
         "genres": [genre["name"] for genre in data.get("genres", [])],
         "platforms": [platform["name"] for platform in data.get("platforms", [])],
