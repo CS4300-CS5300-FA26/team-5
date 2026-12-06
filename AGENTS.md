@@ -48,8 +48,25 @@ Use merge commits when merging PRs.
 - Write tests first and see them fail before implementing the behavior; record commands and results.
 - CI's `lint` check passes with no Ruff findings.
 - CI's `test` check passes, including unit tests, Behave and at least 80% combined coverage.
-- Before approving, CI is green and every AI review
-  [Must fix](.github/ai-review-guide.md#output-format-github-markdown) is fixed or answered.
+- Before approving, CI is green and every Codex P0 or P1 finding is fixed or answered
+  (see [Review guidelines](#review-guidelines)).
 - When AI helps, describe the tool and its work in the PR and add a matching
   [README AI usage log](README.md#ai-usage-log) row.
 - Get one teammate approval after the last push; another push needs approval again.
+
+## Review guidelines
+
+Codex reviews each PR (see [Pull requests](docs/pull-requests.md#what-runs-on-your-pr)).
+Teammates treat P0 and P1 findings as blocking, so a false P1 costs them more than a missed edge case.
+
+- Rate a finding P1 only when it's likely in normal use of this five-person class project over the
+  next few months: a bug on ordinary input, a security hole, broken tests or deployment, or new
+  behavior with no test. Edge cases that need unusual input go under P2, with what it takes to trigger them.
+- Check Django security: `DEBUG` and `ALLOWED_HOSTS`, login and ownership checks on views, CSRF on
+  forms, raw SQL built from user input, and user content marked `|safe` or `mark_safe`.
+- Name the specific behavior a test is missing, or the break a test would still pass through.
+- Flag committed dependencies or generated files as P1: a copied package, a virtual environment,
+  `site-packages`, a database, `staticfiles/` or `.env`. Packages belong in `pyproject.toml` and `uv.lock` via `uv add`.
+- Suggest a split when a PR mixes unrelated work or changes more than ~400 lines.
+- Leave formatting and naming to Ruff.
+- State a misuse of Django, Heroku or another outside service as a finding with its reason.
