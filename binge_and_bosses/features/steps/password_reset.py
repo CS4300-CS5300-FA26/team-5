@@ -1,7 +1,8 @@
 """
-    Steps for resetting a forgotten password by email (#123).
-    Reset emails send right away in scenarios (see environment.py), so steps read them from mail.outbox.
+Steps for resetting a forgotten password by email (#123).
+Reset emails send right away in scenarios (see environment.py), so steps read them from mail.outbox.
 """
+
 import re
 from datetime import datetime, timedelta
 from unittest.mock import patch
@@ -26,7 +27,7 @@ def request_reset(context, email):
 
 def emailed_link_path(context):
     """
-        The path of the reset link in the only email sent
+    The path of the reset link in the only email sent
     """
     context.test.assertEqual(len(mail.outbox), 1)
     match = re.search(r"https?://[^/\s]+(/\S+)", mail.outbox[0].body)
@@ -38,10 +39,13 @@ def set_new_password(context, link_path):
     # The emailed link redirects to the set-password page, which posts back to itself
     form_page = context.test.client.get(link_path, follow=True)
     context.test.assertTrue(form_page.context["validlink"], "The emailed link isn't valid")
-    response = context.test.client.post(form_page.request["PATH_INFO"], {
-        "new_password1": NEW_PASSWORD,
-        "new_password2": NEW_PASSWORD,
-    })
+    response = context.test.client.post(
+        form_page.request["PATH_INFO"],
+        {
+            "new_password1": NEW_PASSWORD,
+            "new_password2": NEW_PASSWORD,
+        },
+    )
     context.test.assertRedirects(response, reverse("password_reset_complete"), fetch_redirect_response=False)
 
 
