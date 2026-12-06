@@ -44,6 +44,11 @@ IGDB_CLIENT_SECRET=<CLIENT_SECRET_HERE>
 ```
 Django won't start without all three. IGDB uses Twitch accounts: turn on two-factor login on your Twitch account, register an app at [dev.twitch.tv/console/apps](https://dev.twitch.tv/console/apps) (OAuth Redirect URL `http://localhost`, client type Confidential), and copy its Client ID and a new Client Secret. See [IGDB's getting started guide](https://api-docs.igdb.com/#getting-started). For running tests only, `IGDB_CLIENT_ID=test-id` and `IGDB_CLIENT_SECRET=test-secret` are enough, but searches on the running site need real credentials.
 
+Search by description also needs an OpenAI API key (from [platform.openai.com/api-keys](https://platform.openai.com/api-keys)). It's optional: without one, Django still starts and search by title still works.
+```.env
+OPENAI_API_KEY=<OPENAI_API_KEY_HERE>
+```
+
 You can generate a secret key by running
 ```
 python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
@@ -209,3 +214,5 @@ A PR appears in the first matching category; add its manual label before generat
 | 12/05/2026 | Claude Code (Claude Opus 5.5) | Wrote the Behave scenarios and steps for password reset (#123): the full reset from the emailed link, an unregistered email, and used and expired links. Made scenarios send reset emails right away. Ran the scenarios before writing the steps and saw them fail. Ran the unit tests, Behave, coverage and Ruff locally. Submitted in a pull request for teammate review. |
 | 12/01/2026 | Claude Code (Claude Opus 5.5) | Updated the docs, PR template and `AGENTS.md` for the Codex review bot: added a Review guidelines section to `AGENTS.md` (carried over from the old reviewer guide) and the rule that P0 and P1 findings are fixed or answered before approving. Removed the disabled OpenAI review workflow, its script, tests and guide. Submitted in a pull request for teammate review. |
 | 11/17/2026 | Claude Code (Claude Opus 5.5) | Made the IGDB search cache key a hash of the trimmed, lowercased search text (#100), so searches that differ only in case share one entry and no search causes a `CacheKeyWarning`. Wrote the tests first and saw them fail. Ran the unit tests locally. Submitted in a pull request for teammate review. |
+| 11/19/2026 | Claude Code (Claude Opus 5.5) | Researched where AI fits in the project (Jev, recommendations and search), then built search by description: an OpenAI model (`gpt-6-luna`) turns a description into IGDB genres, themes, game modes, platforms, years and a game to compare with, and IGDB finds the games. Wrote the tests first and saw them fail. Ran the unit tests, Behave, coverage and Ruff locally, and checked six descriptions against the real OpenAI and IGDB APIs with a separate dev Twitch app. |
+| 12/05/2026 | Claude Code (Claude Opus 5.5) | Fixed a Codex review finding on #110: search by description now ignores release years that can't become dates (a typo like 20200), so it no longer fails with a server error. Added a test for it. Ran the unit tests, Behave and Ruff locally. |
