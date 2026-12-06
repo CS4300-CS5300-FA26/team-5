@@ -31,7 +31,7 @@ team-5/
 │       └── tests.py
 ├── .github/
 │   ├── workflows/ci.yaml          ← unit tests + Behave + coverage on every push and PR
-│   └── scripts/                   ← the production smoke test run by the deploy job
+│   └── scripts/                   ← the deploy job's smoke test and rollback scripts, and their tests
 ├── docs/                      ← you are here
 ├── pyproject.toml             ← the packages we depend on (edit with `uv add`)
 ├── uv.lock                    ← exact pinned versions of every package; commit it
