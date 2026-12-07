@@ -12,6 +12,7 @@ from django.utils.text import Truncator
 from django.views.decorators.http import require_POST
 from .models import Catalog, Game
 from .igdb_client import search_game
+from .describe import search_by_description
 from .catalog import get_or_import
 from .forms import ReviewForm
 # Create your views here.
@@ -118,18 +119,30 @@ SEARCH_PAGE_SIZES = [10, 25, 50, 100]
 
 
 #return search results from IGDB based on user input, return error on empty
+def _search_mode(request):
+    """'describe' for search by description, '' for search by title."""
+    return "describe" if request.GET.get("mode") == "describe" else ""
+
+
 def game_search(request):
     query = request.GET.get("q", "").strip()
-    games = search_game(query) if query else []
+    mode = _search_mode(request)
+    wanted = []
+    if not query:
+        games = []
+    elif mode:
+        games, wanted = search_by_description(query) or (None, [])
+    else:
+        games = search_game(query)
     last_search = request.session.get("last_search", {})
     if games:
         # Keep what search.html shows, so the results survive an IGDB outage.
-        request.session["last_search"] = {"q": query, "games": [
+        request.session["last_search"] = {"q": query, "mode": mode, "wanted": wanted, "games": [
             {**{key: g.get(key) for key in SAVED_RESULT_FIELDS}, "summary": Truncator(g.get("summary", "")).chars(200)}
             for g in games
         ]}
-    elif games is None and last_search.get("q") == query:
-        games = last_search["games"]
+    elif games is None and (last_search.get("q"), last_search.get("mode", "")) == (query, mode):
+        games, wanted = last_search["games"], last_search.get("wanted", [])
     error = games is None
 
     sizes = {str(size): size for size in SEARCH_PAGE_SIZES}
@@ -147,8 +160,11 @@ def game_search(request):
         "page": page,
         "per_page": per_page,
         "page_sizes": SEARCH_PAGE_SIZES,
-        "page_query": urlencode({"q": query, "per_page": per_page}),   # for the page links
+        # for the page links
+        "page_query": urlencode({"q": query, **({"mode": mode} if mode else {}), "per_page": per_page}),
         "query": query,
+        "mode": mode,
+        "wanted": wanted,
         "error": error,
         "owned": owned,
     })
@@ -161,7 +177,7 @@ def game_details(request, game_id):
     )
 
     # The search and results page the player came from, for the way back
-    search = {key: request.GET[key] for key in ("q", "per_page", "page") if key in request.GET}
+    search = {key: request.GET[key] for key in ("q", "mode", "per_page", "page") if key in request.GET}
     if game is None and "q" in search:
         messages.error(request, "Could not load game details. Try again.")
         return redirect(reverse("game_search", query=search))
