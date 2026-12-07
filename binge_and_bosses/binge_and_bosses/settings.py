@@ -45,11 +45,16 @@ CSRF_TRUSTED_ORIGINS = config("CSRF_TRUSTED_ORIGINS", default="", cast=Csv())
 
 # Heroku sets DYNO on every dyno. There the site is HTTPS only: Heroku's router
 # ends TLS and says so in X-Forwarded-Proto. Local runs stay on plain HTTP.
-if config("DYNO", default=""):
+ON_HEROKU = bool(config("DYNO", default=""))
+if ON_HEROKU:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SECURE_SSL_REDIRECT = True
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
+
+# Per-visitor limits on pages that call IGDB or OpenAI (games/limits.py). On when DEBUG is off, as in
+# production. Off for local runs and tests, so they don't count against each other in your local Redis.
+RATE_LIMIT_ENABLED = config("RATE_LIMIT_ENABLED", default=not DEBUG, cast=bool)
 
 # Application definition
 
