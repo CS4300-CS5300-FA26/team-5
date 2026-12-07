@@ -22,6 +22,27 @@
         </form>
     </div>
 </section>
+<section class="mb-4" aria-labelledby="activity-heading">
+    <h2 id="activity-heading" class="h4">Friends are playing</h2>
+    <ul class="list-group">
+        {% for entry in activity %}
+            <li class="list-group-item">
+                {% include "friends/_player.html" with player=entry.user %}
+                <span>is playing</span>
+                {% if entry.games.igdb_id %}
+                    <a href="{% url 'game_details' entry.games.igdb_id %}">{{ entry.games.game_title }}</a>
+                {% else %}
+                    {{ entry.games.game_title }}
+                {% endif %}
+            </li>
+        {% empty %}
+            <li class="list-group-item text-body-secondary">
+                No friend activity yet.
+                <a href="#add-friend-heading">Add friends</a> to discover what your friends are playing.
+            </li>
+        {% endfor %}
+    </ul>
+</section>
 <div class="row g-4">
     <section class="col-lg-7" aria-labelledby="friends-heading">
         <h2 id="friends-heading" class="h4">Your friends <span class="text-body-secondary">({{ friends|length }})</span></h2>
