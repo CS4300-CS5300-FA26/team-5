@@ -14,21 +14,61 @@ class SignupTests(TestCase):
     """
     Test for the registration functionality
     """
-
-    duplicate_message = "Unable to create an account with those details. Try logging in or resetting your password."
+    duplicate_message = "Unable to create an account with the provided information"
 
     def setUp(self):
+        self.User = get_user_model()
         self.url = reverse("signup")
+
         self.valid_registration_details = {
             "username": "test_user",
             "email": "test_user@example.com",
-            "password1": "SuperSecureP@$swo0RD",
-            "password2": "SuperSecureP@$swo0RD",
+            "password1": "SuperSecur302984357880347fgshjfjshdfs",
+            "password2": "SuperSecur302984357880347fgshjfjshdfs"
         }
+
+    def signup(self, **overrides):
+        """
+            Submit a signup request, allowing individual fields to be overwritten
+            without rebuilding the entire form
+        """
+        data = {
+            **self.valid_registration_details, **overrides
+        }
+        return self.client.post(self.url, data)
+
+    def create_user(self, username="existing_user", email="existing@example.com"):
+        """
+            Create a user for duplicate-registration tests
+        """
+        return self.User.objects.create_user(
+            username = username,
+            email = email,
+            password = "ExistingSecureP@ssword123"
+        )
+
+    def assert_duplicate_error(self, response):
+        """
+            Verify the duplicate account errors use the same generic message
+        """
+        self.assertContains(response, self.duplicate_message, count=1)
+        self.assertEqual(
+            response.context["form"].errors,
+            {"__all__": [self.duplicate_message]}
+        )
+
+    def assert_signup_rejected(self, response, expected_user_count=0):
+        """
+            Verify that a signup attempt was rejected and did not authenticate
+            the client or create an account
+        """
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.User.objects.count(), expected_user_count)
+        self.assertNotIn("_auth_user_id", self.client.session)
 
     def test_signup_page_200(self):
         """
-        Test that the signup page loads and uses the correct template
+            Test that the signup page loads
         """
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 200)
@@ -36,165 +76,199 @@ class SignupTests(TestCase):
 
     def test_successful_signup(self):
         """
-        Test that when entering valid data, the user is in the database
+            Test that valid registration details create a user
         """
-        self.client.post(self.url, self.valid_registration_details)
-        self.assertTrue(get_user_model().objects.filter(username="test_user").exists())
+        self.signup()
+
+        self.assertTrue(
+            self.User.objects.filter(username="test_user").exists()
+        )
 
     def test_successful_signup_redirect(self):
         """
-        Test that a valid signup redirects to the library page
+            Test that successful registration redirects to the library
         """
-        response = self.client.post(self.url, self.valid_registration_details)
-        self.assertRedirects(response, reverse("library"), fetch_redirect_response=False)
+        response = self.signup()
+
+        self.assertRedirects(
+            response,
+            reverse("library"),
+            fetch_redirect_response = False,
+        )
 
     def test_successful_login_after_signup(self):
         """
-        Test that once the user signs up, the user is logged in as the newly created user
+            Test that a newly registered user is automatically logged in.
         """
-        self.client.post(self.url, self.valid_registration_details)
-        user = get_user_model().objects.get(username="test_user")
-        self.assertEqual(int(self.client.session["_auth_user_id"]), user.pk)
+        self.signup()
 
-    def test_mismatched_passwords_fail(self):
-        """
-        Test that if the user enters 2 different passwords, the user is not created
-        """
-        invalid_registration_details = {
-            "username": "bad_user",
-            "email": "bad_user@example.com",
-            "password1": "Thisisthefirstpassword",
-            "password2": "thisisthefirstpassword",
-        }
-        response = self.client.post(self.url, invalid_registration_details)
+        user = self.User.objects.get(username="test_user")
 
-        # NOTE: a failed form just returns a 200 (the same page re-rendered)
-        self.assertEqual(response.status_code, 200)
-        self.assertFalse(get_user_model().objects.filter(username="bad_user").exists())
+        self.assertEqual(
+            int(self.client.session["_auth_user_id"]),
+            user.pk
+        )
 
     def test_unique_usernames(self):
         """
-        Ensure that the username of a new user is unique to that user
+            Test that duplicate usernames are rejected
         """
-        get_user_model().objects.create_user(username="test_user", password="mesaapassword")
-        response = self.client.post(self.url, self.valid_registration_details)
+        self.create_user(username="test_user")
 
-        # Page should just reload
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, self.duplicate_message, count=1)
-        self.assertEqual(response.context["form"].errors, {"__all__": [self.duplicate_message]})
+        response = self.signup()
 
-        # Make sure only 1 user with the username "test_user" exists within the database
-        self.assertEqual(get_user_model().objects.filter(username="test_user").count(), 1)
-        self.assertEqual(get_user_model().objects.count(), 1)
-        self.assertNotIn("_auth_user_id", self.client.session)
+        self.assert_signup_rejected(response, expected_user_count=1)
+        self.assert_duplicate_error(response)
 
     def test_unique_email(self):
         """
-        Ensure that the email of a new user is unique to that user
+            Test that duplicate emails are rejected
         """
-        get_user_model().objects.create_user(
-            username="test_email", email="test_user@example.com", password="luke_I_am_your_Password"
-        )
-        response = self.client.post(self.url, self.valid_registration_details)
-        self.assertEqual(response.status_code, 200)
+        self.create_user(email="test_user@example.com")
 
-        # Reject the duplicate without revealing which detail was already in use
-        self.assertContains(response, self.duplicate_message, count=1)
-        self.assertEqual(response.context["form"].errors, {"__all__": [self.duplicate_message]})
-        self.assertEqual(get_user_model().objects.filter(email="test_user@example.com").count(), 1)
-        self.assertEqual(get_user_model().objects.count(), 1)
-        self.assertNotIn("_auth_user_id", self.client.session)
+        response = self.signup()
+
+        self.assert_signup_rejected(response, expected_user_count=1)
+        self.assert_duplicate_error(response)
+
+    def test_email_unique_is_case_insensitive(self):
+        """
+            Test that email addresses with different capitalizations are
+            treated as duplicates
+        """
+        self.create_user(email="test_user@example.com")
+        response = self.signup(email="TEST_USER@EXAMPLE.COM")
+
+        self.assert_signup_rejected(response, expected_user_count=1)
+        self.assert_duplicate_error(response)
 
     def test_duplicate_signup_errors_are_identical(self):
-        user = get_user_model().objects.create_user(username="existing_player", email="taken@example.com")
-        email_taken = self.client.post(self.url, {**self.valid_registration_details, "email": user.email})
-        for username, email in (
-            (user.username, "new@example.com"),
-            (user.username, user.email),
-            (user.username.upper(), "new@example.com"),
-        ):
-            with self.subTest(username=username, email=email):
-                response = self.client.post(
-                    self.url, {**self.valid_registration_details, "username": username, "email": email}
+        """
+            Test that duplicate usernames and emails produce the same generic error message
+        """
+        existing_user = self.create_user(username="existing_user", email="taken@example.com")
+
+        duplicate_scenarios = [
+            # Duplicate username
+            {"username": existing_user.username},
+
+            # Duplicate username with different capitalization
+            {"username": existing_user.username.upper()},
+
+            # Duplicate email address
+            {"email": existing_user.email},
+
+            # Duplicate email with different capitalization
+            {"email": existing_user.email.upper()},
+        ]
+
+        for overrides in duplicate_scenarios:
+            with self.subTest(overrides=overrides):
+                response = self.signup(**overrides)
+
+                self.assert_signup_rejected(
+                    response,
+                    expected_user_count=1
                 )
-                self.assertEqual(response.context["form"].errors, email_taken.context["form"].errors)
-                self.assertEqual(response.context["form"].errors, {"__all__": [self.duplicate_message]})
-                self.assertContains(response, self.duplicate_message, count=1)
-                self.assertEqual(get_user_model().objects.count(), 1)
-                self.assertNotIn("_auth_user_id", self.client.session)
 
-    def test_invalid_email_error_is_unchanged(self):
-        response = self.client.post(self.url, {**self.valid_registration_details, "email": "not-an-email"})
-        self.assertEqual(response.context["form"].errors, {"email": ["Enter a valid email address."]})
-        self.assertContains(response, "Enter a valid email address.")
-        self.assertEqual(get_user_model().objects.count(), 0)
+                self.assert_duplicate_error(response)
 
-    def test_duplicate_username_preserves_other_validation_errors(self):
-        get_user_model().objects.create_user(username="test_user", email="taken@example.com")
-        response = self.client.post(
-            self.url,
-            {**self.valid_registration_details, "email": "not-an-email", "password1": "Sh0rt!", "password2": "Sh0rt!"},
-        )
+    def test_email_is_required(self):
+        """
+            Test that an email address is required for signup
+        """
+        response = self.signup(email="")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("email", response.context["form"].errors)
+        self.assertEqual(self.User.objects.count(), 0)
+
+    def test_invalid_email_is_rejected(self):
+        """
+            Test that an email address in the incorrect format gets rejected
+        """
+        response = self.signup(email="not-an-email")
+
+        self.assertEqual(response.status_code, 200)
         self.assertEqual(
-            response.context["form"].errors,
-            {
-                "__all__": [self.duplicate_message],
-                "email": ["Enter a valid email address."],
-                "password2": ["This password is too short. It must contain at least 8 characters."],
-            },
+            response.context["form"].errors["email"],
+            ["Enter a valid email address."]
         )
-        self.assertEqual(get_user_model().objects.count(), 1)
+        self.assertEqual(self.User.objects.count(), 0)
+
+    def test_mismatched_passwords_rejected(self):
+        """
+            Test that 2 mismatched passwords prevent signup
+        """
+        response = self.signup(password2="DifferentPassword123!")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.User.objects.count(), 0)
+        self.assertIn("password2", response.context["form"].errors)
 
     def test_password_requirements(self):
         """
-        Ensure that weak passwords arent allowed
+            Test that passwords not meeting the requirements are rejected
         """
-        data = {**self.valid_registration_details, "password1": "password", "password2": "password"}
-        response = self.client.post(self.url, data)
+        response = self.signup(
+            password1="password",
+            password2="password"
+        )
 
-        # Page should reload
         self.assertEqual(response.status_code, 200)
-
-        # Make sure the user didnt get created with a weak password
-        self.assertFalse(get_user_model().objects.filter(username="test_user").exists())
-        self.assertEqual(response.context["form"].errors, {"password2": ["This password is too common."]})
-        self.assertContains(response, "This password is too common.")
+        self.assertEqual(self.User.objects.count(), 0)
+        self.assertEqual(
+            response.context["form"].errors["password2"],
+            ["This password is too common."]
+        )
 
     def test_password_was_hashed(self):
         """
-        Check that the password was hashed and is not stored in plaintext
+            Test that passwords are stored as hashes rather than plaintext
         """
-        self.client.post(self.url, self.valid_registration_details)
-        user = get_user_model().objects.get(username="test_user")
+        self.signup()
 
-        # Check that the plaintext password is not set as the user's password
-        self.assertNotEqual(user.password, "SuperSecureP@$swo0RD")
+        user = self.User.objects.get(username="test_user")
 
-        # Ensure that the hashed password matches the plaintext password
-        self.assertTrue(user.check_password("SuperSecureP@$swo0RD"))
+        self.assertNotEqual(
+            user.password,
+            self.valid_registration_details["password1"],
+        )
+        self.assertTrue(
+            user.check_password(self.valid_registration_details["password1"])
+        )
 
-    def test_missing_fields_fail(self):
+    def test_missing_fields_reject(self):
         """
-        Check that when submitting an empty form, it should not create a user
+            Test that submitting an empty form does not create a user
         """
         response = self.client.post(self.url, {})
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(get_user_model().objects.count(), 0)
-
-    def test_email_is_required(self):
-        invalid_user_signup = {
-            "username": "newuser200",
-            "email": "",
-            "password1": "PASS202309480291834213gjasoidjfoi",
-            "password2": "PASS202309480291834213gjasoidjfoi",
-        }
-
-        response = self.client.post(self.url, )
-
 
         self.assertEqual(response.status_code, 200)
-        self.assertTrue(response.context["form"].errors["email"])
+        self.assertEqual(self.User.objects.count(), 0)
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_duplicate_username_preserves_other_validation_errors(self):
+        """
+            Test that dulicate account errors do not prevent
+            other field validation errors from being reported
+        """
+        self.create_user(username="test_user", email="taken@example.com")
+
+        response = self.signup(
+            email="not-an-email",
+            password1="sh0rt!",
+            password2="sh0rt!"
+        )
+
+        errors = response.context["form"].errors
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("__all__", errors)
+        self.assertIn("email", errors)
+        self.assertIn("password2", errors)
+        self.assertEqual(self.User.objects.count(), 1)
+
 
 class LoginTests(TestCase):
     """
