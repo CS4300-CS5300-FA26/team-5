@@ -107,3 +107,20 @@ Full validation after implementation passed: 186 unit tests, all 42 Behave
 scenarios, 99% combined coverage (80% required), `makemigrations --check --dry-run`,
 and `manage.py check` both normally and in a separate `uv --no-dev` environment.
 These runs used temporary test databases; the local development database was not migrated.
+
+
+## Friend activity (Story 11 / #18)
+
+`friends.tests.FriendActivityTests` covers games from accepted friends in both
+directions, multiple games, detail links, the no-activity prompt, exclusion of
+pending requests/strangers/self/other statuses, removal by either friend, status
+changes, and games without IGDB IDs. `features/friend_activity.feature` covers
+playing friends, no friends, and friends who are not playing.
+
+Test-first record: `python manage.py test friends.tests.FriendActivityTests --noinput`
+initially failed because the activity query used `accepted` before the friendship
+loop populated it. After moving the query and adding the template section,
+`python manage.py test friends --noinput` passed all 16 tests. Behave's first run
+caught missing unique emails in the new test fixtures; those fixtures were corrected.
+All test commands use the locked repository virtual environment and test-only
+settings, with an empty `DATABASE_URL` to avoid the development or production database.
