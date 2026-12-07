@@ -3,6 +3,8 @@ from django.db import IntegrityError, transaction
 from django.test import Client, TestCase
 from django.urls import reverse
 
+from games.models import Catalog, Game
+
 from .models import Friendship
 
 
@@ -139,3 +141,86 @@ class FriendRequestTests(TestCase):
             with self.subTest(sender=sender.username, recipient=recipient.username):
                 with self.assertRaises(IntegrityError), transaction.atomic():
                     Friendship.objects.create(sender=sender, recipient=recipient)
+
+
+class FriendActivityTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        cls.viewer, cls.bob, cls.carol, cls.stranger = [
+            User.objects.create_user(username=name, email=f"{name}@example.com")
+            for name in ("viewer", "bob", "carol", "stranger")
+        ]
+
+    def setUp(self):
+        self.client.force_login(self.viewer)
+
+    def entry(self, user, title, status=Catalog.Status.PLAYING, igdb_id=None):
+        game = Game.objects.create(game_title=title, game_description="Test game", game_rating=0, igdb_id=igdb_id)
+        return Catalog.objects.create(user=user, games=game, status=status)
+
+    def test_shows_multiple_games_and_friends_in_both_directions(self):
+        Friendship.objects.create(sender=self.viewer, recipient=self.bob, accepted=True)
+        Friendship.objects.create(sender=self.carol, recipient=self.viewer, accepted=True)
+        entries = [
+            self.entry(self.bob, "First adventure", igdb_id=101),
+            self.entry(self.bob, "Second adventure", igdb_id=102),
+            self.entry(self.carol, "Third adventure", igdb_id=103),
+        ]
+        response = self.client.get(reverse("friends:index"))
+        self.assertContains(response, "Friends are playing")
+        self.assertEqual(list(response.context["activity"]), entries)
+        for entry in entries:
+            self.assertContains(response, entry.games.game_title)
+            self.assertContains(response, reverse("game_details", args=[entry.games.igdb_id]))
+        self.assertNotContains(response, "No friend activity yet.")
+
+    def test_excludes_pending_requests_strangers_self_and_other_statuses(self):
+        Friendship.objects.create(sender=self.viewer, recipient=self.bob, accepted=True)
+        for sender, recipient in [(self.viewer, self.carol), (self.stranger, self.viewer)]:
+            relationship = Friendship.objects.create(sender=sender, recipient=recipient)
+            self.entry(relationship.sender if recipient == self.viewer else recipient, "Pending game")
+        outsider = get_user_model().objects.create_user(username="outsider", email="outsider@example.com")
+        self.entry(outsider, "Stranger game")
+        self.entry(self.viewer, "Own game")
+        for status in Catalog.Status:
+            if status != Catalog.Status.PLAYING:
+                self.entry(self.bob, f"Hidden {status}", status=status)
+        response = self.client.get(reverse("friends:index"))
+        self.assertEqual(list(response.context["activity"]), [])
+        for title in ("Pending game", "Stranger game", "Own game", "Hidden"):
+            self.assertNotContains(response, title)
+        self.assertContains(response, "No friend activity yet.")
+        self.assertContains(response, 'href="#add-friend-heading"')
+
+    def test_no_friends_shows_add_friends_prompt(self):
+        response = self.client.get(reverse("friends:index"))
+        self.assertContains(response, "No friend activity yet.")
+        self.assertContains(response, 'href="#add-friend-heading"')
+
+    def test_activity_disappears_after_either_friend_removes_relationship(self):
+        self.entry(self.bob, "Removed activity")
+        for remover in (self.viewer, self.bob):
+            with self.subTest(remover=remover.username):
+                relationship = Friendship.objects.create(sender=self.viewer, recipient=self.bob, accepted=True)
+                self.client.force_login(self.viewer)
+                self.assertContains(self.client.get(reverse("friends:index")), "Removed activity")
+                self.client.force_login(remover)
+                self.client.post(reverse("friends:remove", args=[relationship.pk]))
+                self.client.force_login(self.viewer)
+                self.assertNotContains(self.client.get(reverse("friends:index")), "Removed activity")
+
+    def test_status_change_removes_game_from_activity(self):
+        Friendship.objects.create(sender=self.viewer, recipient=self.bob, accepted=True)
+        entry = self.entry(self.bob, "Finished adventure")
+        self.assertContains(self.client.get(reverse("friends:index")), "Finished adventure")
+        entry.status = Catalog.Status.COMPLETED
+        entry.save(update_fields=["status"])
+        response = self.client.get(reverse("friends:index"))
+        self.assertNotContains(response, "Finished adventure")
+        self.assertContains(response, "No friend activity yet.")
+
+    def test_game_without_igdb_id_shows_title_without_broken_link(self):
+        Friendship.objects.create(sender=self.viewer, recipient=self.bob, accepted=True)
+        self.entry(self.bob, "Local game")
+        self.assertContains(self.client.get(reverse("friends:index")), "Local game")
