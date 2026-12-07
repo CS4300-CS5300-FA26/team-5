@@ -9,11 +9,13 @@ from django.conf import settings
 from django.contrib.auth.tokens import PasswordResetTokenGenerator
 from axes.models import AccessAttempt
 
+
 # Create your tests here.
 class SignupTests(TestCase):
     """
     Test for the registration functionality
     """
+
     duplicate_message = "Unable to create an account with the provided information"
 
     def setUp(self):
@@ -24,43 +26,34 @@ class SignupTests(TestCase):
             "username": "test_user",
             "email": "test_user@example.com",
             "password1": "SuperSecur302984357880347fgshjfjshdfs",
-            "password2": "SuperSecur302984357880347fgshjfjshdfs"
+            "password2": "SuperSecur302984357880347fgshjfjshdfs",
         }
 
     def signup(self, **overrides):
         """
-            Submit a signup request, allowing individual fields to be overwritten
-            without rebuilding the entire form
+        Submit a signup request, allowing individual fields to be overwritten
+        without rebuilding the entire form
         """
-        data = {
-            **self.valid_registration_details, **overrides
-        }
+        data = {**self.valid_registration_details, **overrides}
         return self.client.post(self.url, data)
 
     def create_user(self, username="existing_user", email="existing@example.com"):
         """
-            Create a user for duplicate-registration tests
+        Create a user for duplicate-registration tests
         """
-        return self.User.objects.create_user(
-            username = username,
-            email = email,
-            password = "ExistingSecureP@ssword123"
-        )
+        return self.User.objects.create_user(username=username, email=email, password="ExistingSecureP@ssword123")
 
     def assert_duplicate_error(self, response):
         """
-            Verify the duplicate account errors use the same generic message
+        Verify the duplicate account errors use the same generic message
         """
         self.assertContains(response, self.duplicate_message, count=1)
-        self.assertEqual(
-            response.context["form"].errors,
-            {"__all__": [self.duplicate_message]}
-        )
+        self.assertEqual(response.context["form"].errors, {"__all__": [self.duplicate_message]})
 
     def assert_signup_rejected(self, response, expected_user_count=0):
         """
-            Verify that a signup attempt was rejected and did not authenticate
-            the client or create an account
+        Verify that a signup attempt was rejected and did not authenticate
+        the client or create an account
         """
         self.assertEqual(response.status_code, 200)
         self.assertEqual(self.User.objects.count(), expected_user_count)
@@ -68,7 +61,7 @@ class SignupTests(TestCase):
 
     def test_signup_page_200(self):
         """
-            Test that the signup page loads
+        Test that the signup page loads
         """
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 200)
@@ -76,42 +69,37 @@ class SignupTests(TestCase):
 
     def test_successful_signup(self):
         """
-            Test that valid registration details create a user
+        Test that valid registration details create a user
         """
         self.signup()
 
-        self.assertTrue(
-            self.User.objects.filter(username="test_user").exists()
-        )
+        self.assertTrue(self.User.objects.filter(username="test_user").exists())
 
     def test_successful_signup_redirect(self):
         """
-            Test that successful registration redirects to the library
+        Test that successful registration redirects to the library
         """
         response = self.signup()
 
         self.assertRedirects(
             response,
             reverse("library"),
-            fetch_redirect_response = False,
+            fetch_redirect_response=False,
         )
 
     def test_successful_login_after_signup(self):
         """
-            Test that a newly registered user is automatically logged in.
+        Test that a newly registered user is automatically logged in.
         """
         self.signup()
 
         user = self.User.objects.get(username="test_user")
 
-        self.assertEqual(
-            int(self.client.session["_auth_user_id"]),
-            user.pk
-        )
+        self.assertEqual(int(self.client.session["_auth_user_id"]), user.pk)
 
     def test_unique_usernames(self):
         """
-            Test that duplicate usernames are rejected
+        Test that duplicate usernames are rejected
         """
         self.create_user(username="test_user")
 
@@ -122,7 +110,7 @@ class SignupTests(TestCase):
 
     def test_unique_email(self):
         """
-            Test that duplicate emails are rejected
+        Test that duplicate emails are rejected
         """
         self.create_user(email="test_user@example.com")
 
@@ -133,8 +121,8 @@ class SignupTests(TestCase):
 
     def test_email_unique_is_case_insensitive(self):
         """
-            Test that email addresses with different capitalizations are
-            treated as duplicates
+        Test that email addresses with different capitalizations are
+        treated as duplicates
         """
         self.create_user(email="test_user@example.com")
         response = self.signup(email="TEST_USER@EXAMPLE.COM")
@@ -144,20 +132,17 @@ class SignupTests(TestCase):
 
     def test_duplicate_signup_errors_are_identical(self):
         """
-            Test that duplicate usernames and emails produce the same generic error message
+        Test that duplicate usernames and emails produce the same generic error message
         """
         existing_user = self.create_user(username="existing_user", email="taken@example.com")
 
         duplicate_scenarios = [
             # Duplicate username
             {"username": existing_user.username},
-
             # Duplicate username with different capitalization
             {"username": existing_user.username.upper()},
-
             # Duplicate email address
             {"email": existing_user.email},
-
             # Duplicate email with different capitalization
             {"email": existing_user.email.upper()},
         ]
@@ -166,16 +151,13 @@ class SignupTests(TestCase):
             with self.subTest(overrides=overrides):
                 response = self.signup(**overrides)
 
-                self.assert_signup_rejected(
-                    response,
-                    expected_user_count=1
-                )
+                self.assert_signup_rejected(response, expected_user_count=1)
 
                 self.assert_duplicate_error(response)
 
     def test_email_is_required(self):
         """
-            Test that an email address is required for signup
+        Test that an email address is required for signup
         """
         response = self.signup(email="")
 
@@ -185,20 +167,17 @@ class SignupTests(TestCase):
 
     def test_invalid_email_is_rejected(self):
         """
-            Test that an email address in the incorrect format gets rejected
+        Test that an email address in the incorrect format gets rejected
         """
         response = self.signup(email="not-an-email")
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(
-            response.context["form"].errors["email"],
-            ["Enter a valid email address."]
-        )
+        self.assertEqual(response.context["form"].errors["email"], ["Enter a valid email address."])
         self.assertEqual(self.User.objects.count(), 0)
 
     def test_mismatched_passwords_rejected(self):
         """
-            Test that 2 mismatched passwords prevent signup
+        Test that 2 mismatched passwords prevent signup
         """
         response = self.signup(password2="DifferentPassword123!")
 
@@ -208,23 +187,17 @@ class SignupTests(TestCase):
 
     def test_password_requirements(self):
         """
-            Test that passwords not meeting the requirements are rejected
+        Test that passwords not meeting the requirements are rejected
         """
-        response = self.signup(
-            password1="password",
-            password2="password"
-        )
+        response = self.signup(password1="password", password2="password")
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(self.User.objects.count(), 0)
-        self.assertEqual(
-            response.context["form"].errors["password2"],
-            ["This password is too common."]
-        )
+        self.assertEqual(response.context["form"].errors["password2"], ["This password is too common."])
 
     def test_password_was_hashed(self):
         """
-            Test that passwords are stored as hashes rather than plaintext
+        Test that passwords are stored as hashes rather than plaintext
         """
         self.signup()
 
@@ -234,13 +207,11 @@ class SignupTests(TestCase):
             user.password,
             self.valid_registration_details["password1"],
         )
-        self.assertTrue(
-            user.check_password(self.valid_registration_details["password1"])
-        )
+        self.assertTrue(user.check_password(self.valid_registration_details["password1"]))
 
     def test_missing_fields_reject(self):
         """
-            Test that submitting an empty form does not create a user
+        Test that submitting an empty form does not create a user
         """
         response = self.client.post(self.url, {})
 
@@ -250,16 +221,12 @@ class SignupTests(TestCase):
 
     def test_duplicate_username_preserves_other_validation_errors(self):
         """
-            Test that dulicate account errors do not prevent
-            other field validation errors from being reported
+        Test that dulicate account errors do not prevent
+        other field validation errors from being reported
         """
         self.create_user(username="test_user", email="taken@example.com")
 
-        response = self.signup(
-            email="not-an-email",
-            password1="sh0rt!",
-            password2="sh0rt!"
-        )
+        response = self.signup(email="not-an-email", password1="sh0rt!", password2="sh0rt!")
 
         errors = response.context["form"].errors
 
@@ -624,12 +591,13 @@ class PasswordResetTests(TestCase):
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password(self.old_password))
 
+
 @override_settings(
-    AXES_FAILURE_LIMIT = 3,
-    AXES_COOLOFF_TIME = 0.15,
-    AXES_LOCKOUT_PARAMETERS = ["username"],
-    AXES_RESET_ON_SUCCESS = True,
-    AXES_HTTP_RESPONSE_CODE = 429
+    AXES_FAILURE_LIMIT=3,
+    AXES_COOLOFF_TIME=0.15,
+    AXES_LOCKOUT_PARAMETERS=["username"],
+    AXES_RESET_ON_SUCCESS=True,
+    AXES_HTTP_RESPONSE_CODE=429,
 )
 class AxesTests(TestCase):
     def setUp(self):
@@ -638,7 +606,7 @@ class AxesTests(TestCase):
         self.password = "TesterP@SSw0RD"
         self.failure_limit = 3
         self.user = get_user_model().objects.create_user(
-            username = self.username,
+            username=self.username,
             email="usera@example.com",
             password=self.password,
         )
@@ -648,106 +616,69 @@ class AxesTests(TestCase):
 
     def test_failed_login_is_recorded(self):
         """
-            Test that when a user enters an incorrect password, it is recorded
+        Test that when a user enters an incorrect password, it is recorded
         """
-        self.client.post(self.url, {
-            "username": self.username,
-            "password": "incorrectP2sswordssssss!"
-        })
+        self.client.post(self.url, {"username": self.username, "password": "incorrectP2sswordssssss!"})
 
-        self.assertTrue(
-            AccessAttempt.objects.filter(username=self.username)
-        )
+        self.assertTrue(AccessAttempt.objects.filter(username=self.username))
 
     def test_account_locks_after_threshold_exceeded(self):
         """
-            Test that repeated failed login attempts results in an account logout
+        Test that repeated failed login attempts results in an account logout
         """
         for _ in range(self.failure_limit):
-            self.client.post(self.url, {
-                "username": self.user,
-                "password": "WrongP#SsS903802934s"
-            })
+            self.client.post(self.url, {"username": self.user, "password": "WrongP#SsS903802934s"})
 
         # Test that correct credentials are rejected (threshold exceeded)
-        response = self.client.post(self.url, {
-            "username": self.username,
-            "password": self.password
-        })
+        response = self.client.post(self.url, {"username": self.username, "password": self.password})
 
         self.assertEqual(response.status_code, 429)
         self.assertNotIn("_auth_user_id", self.client.session)
 
     def test_successful_login_resets_failed_attempts(self):
         """
-            Test that a successful login resets the recorded failures
+        Test that a successful login resets the recorded failures
         """
-        self.client.post(self.url, {
-            "username": self.username,
-            "password": "WrongP@$$W0rd!"
-        })
+        self.client.post(self.url, {"username": self.username, "password": "WrongP@$$W0rd!"})
 
-        self.assertTrue(
-            AccessAttempt.objects.filter(username=self.username).exists()
-        )
+        self.assertTrue(AccessAttempt.objects.filter(username=self.username).exists())
 
-        self.client.post(self.url, {
-            "username": self.username,
-            "password": self.password
-        })
+        self.client.post(self.url, {"username": self.username, "password": self.password})
 
-        self.assertFalse(
-            AccessAttempt.objects.filter(username=self.username).exists()
-        )
+        self.assertFalse(AccessAttempt.objects.filter(username=self.username).exists())
 
     def test_lockout_does_not_affect_other_users(self):
         """
-            Test that when an account is locked out, other users can still login
+        Test that when an account is locked out, other users can still login
         """
         user_b_username = "user_b"
         user_b_password = "AnotherP@$$word3634252341234"
 
         get_user_model().objects.create_user(
-            username=user_b_username,
-            email="userb@example.com",
-            password=user_b_password
+            username=user_b_username, email="userb@example.com", password=user_b_password
         )
 
         for _ in range(self.failure_limit):
-            self.client.post(self.url, {
-                "username": self.user,
-                "password": "Wr09ngnasoidfuj93"
-            })
+            self.client.post(self.url, {"username": self.user, "password": "Wr09ngnasoidfuj93"})
 
-        response = self.client.post(self.url, {
-            "username": user_b_username,
-            "password": user_b_password
-        })
+        response = self.client.post(self.url, {"username": user_b_username, "password": user_b_password})
 
         self.assertEqual(response.status_code, 302)
         self.assertIn("_auth_user_id", self.client.session)
 
     def test_lockout_message_appears_on_login_page(self):
         """
-            Test that the login page displays a lockout message after too many attempts
+        Test that the login page displays a lockout message after too many attempts
         """
         for _ in range(self.failure_limit):
-            self.client.post(self.url, {
-                "username": self.username,
-                "password": "iasjdrqw094820934"
-            })
+            self.client.post(self.url, {"username": self.username, "password": "iasjdrqw094820934"})
 
-        response = self.client.post(self.url, {
-            "username": self.username,
-            "password": self.password
-        })
+        response = self.client.post(self.url, {"username": self.username, "password": self.password})
 
         self.assertEqual(response.status_code, 429)
 
         self.assertTemplateUsed(response, "registration/login.html")
 
         self.assertContains(
-            response,
-            "Account Locked: too many login attempts. Please try again later",
-            status_code=429
+            response, "Account Locked: too many login attempts. Please try again later", status_code=429
         )

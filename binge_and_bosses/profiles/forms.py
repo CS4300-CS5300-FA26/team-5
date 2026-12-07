@@ -13,7 +13,10 @@ class UsernameChangeForm(forms.ModelForm):
         label="Current Password",
         widget=forms.PasswordInput(attrs={"class": "form-control"}),
     )
-    username = forms.CharField(validators=[ASCIIUsernameValidator()],)
+    username = forms.CharField(
+        validators=[ASCIIUsernameValidator()],
+    )
+
     class Meta:
         model = User
         fields = ["username"]

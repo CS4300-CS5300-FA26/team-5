@@ -48,18 +48,15 @@ class ChangeUsernameTests(TestCase):
 
     def post_username(self, username, password=PASSWORD, **extra_data):
         """
-            Submit a username change with the current password
+        Submit a username change with the current password
         """
-        data = {
-            "username": username,
-            "current_password": password
-        }
+        data = {"username": username, "current_password": password}
         data.update(extra_data)
         return self.client.post(self.url, data)
 
     def test_anonymous_get_redirected(self):
         """
-            Test that anonymous users are redirected to login
+        Test that anonymous users are redirected to login
         """
         response = self.client.get(self.url)
 
@@ -68,7 +65,7 @@ class ChangeUsernameTests(TestCase):
 
     def test_anonymous_post_changes_nothing(self):
         """
-            Test that anonymous users cannot change a username
+        Test that anonymous users cannot change a username
         """
         response = self.client.post(
             self.url,
@@ -97,8 +94,8 @@ class ChangeUsernameTests(TestCase):
 
     def test_successful_username_change(self):
         """
-            Test that a valid username and correct password allows a user to change
-            their username
+        Test that a valid username and correct password allows a user to change
+        their username
         """
         self.login()
 
@@ -108,11 +105,10 @@ class ChangeUsernameTests(TestCase):
         self.assertEqual(self.user.username, DIFFERENT_USERNAME)
         self.assertEqual(response.status_code, 302)
 
-
     def test_user_stays_logged_in_after_change(self):
         """
-            Test that the authenticated user stays logged in after they change their
-            password
+        Test that the authenticated user stays logged in after they change their
+        password
         """
         self.login()
         self.post_username(DIFFERENT_USERNAME)
@@ -122,7 +118,7 @@ class ChangeUsernameTests(TestCase):
 
     def test_old_username_is_allowed(self):
         """
-            Test that the old username of the user can be allowed
+        Test that the old username of the user can be allowed
         """
         self.login()
         response = self.post_username("dennis")
@@ -134,8 +130,8 @@ class ChangeUsernameTests(TestCase):
 
     def test_duplicate_username_fails(self):
         """
-            Test that when a user tries to change their name to another user,
-            it fails
+        Test that when a user tries to change their name to another user,
+        it fails
         """
         self.login()
         response = self.post_username("charlie")
@@ -147,8 +143,8 @@ class ChangeUsernameTests(TestCase):
 
     def test_duplicate_username_is_case_insensitive(self):
         """
-            Test that when a user tries to change their name to another user,
-            modifying capitalization, it still fails
+        Test that when a user tries to change their name to another user,
+        modifying capitalization, it still fails
         """
         self.login()
         response = self.post_username("Charlie")
@@ -161,8 +157,8 @@ class ChangeUsernameTests(TestCase):
 
     def test_empty_username_is_rejected(self):
         """
-            Test that if a user leaves the field empty and tries to change their password,
-            it fails
+        Test that if a user leaves the field empty and tries to change their password,
+        it fails
         """
         self.login()
         response = self.post_username("")
@@ -175,7 +171,7 @@ class ChangeUsernameTests(TestCase):
 
     def test_invalid_character_is_rejected(self):
         """
-            Test that usernames containing invalid characters such as spaces are rejected
+        Test that usernames containing invalid characters such as spaces are rejected
         """
         self.login()
         response = self.post_username("Frank Reynolds")
@@ -188,7 +184,7 @@ class ChangeUsernameTests(TestCase):
 
     def test_username_too_long_rejected(self):
         """
-            Test that if a user enters a username exceeding the threshold, it gets rejected
+        Test that if a user enters a username exceeding the threshold, it gets rejected
         """
         self.login()
         response = self.post_username("D" * 151)
@@ -201,13 +197,10 @@ class ChangeUsernameTests(TestCase):
 
     def test_incorrect_password_prevents_username_change(self):
         """
-            Test that a user entering an incorrect password prevents a username change.
+        Test that a user entering an incorrect password prevents a username change.
         """
         self.login()
-        response = self.post_username(
-            DIFFERENT_USERNAME,
-            password="wrongpassword123"
-        )
+        response = self.post_username(DIFFERENT_USERNAME, password="wrongpassword123")
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Incorrect password")
@@ -217,14 +210,11 @@ class ChangeUsernameTests(TestCase):
 
     def test_empty_password_field_prevents_username_change(self):
         """
-            Test that if a user leaves the password field empty, no change
-            occurs
+        Test that if a user leaves the password field empty, no change
+        occurs
         """
         self.login()
-        response = self.post_username(
-            DIFFERENT_USERNAME,
-            password=""
-        )
+        response = self.post_username(DIFFERENT_USERNAME, password="")
 
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.context["form"].errors["current_password"])
@@ -234,7 +224,7 @@ class ChangeUsernameTests(TestCase):
 
     def test_correct_password_allows_username_change(self):
         """
-            Test that a user entering the correct password allows the username change to happen
+        Test that a user entering the correct password allows the username change to happen
         """
         self.login()
         response = self.post_username(DIFFERENT_USERNAME, follow=True)
@@ -246,7 +236,7 @@ class ChangeUsernameTests(TestCase):
 
     def test_non_ascii_is_rejected(self):
         """
-            Test that usernames containing non-ASCII characters are rejected
+        Test that usernames containing non-ASCII characters are rejected
         """
         print("RAN")
 
@@ -344,18 +334,14 @@ class ChangePasswordTests(TestCase):
         self.assertFalse(self.user.check_password(PASSWORD))
         self.assertTrue(self.user.check_password(NEW_PASSWORD))
 
-
         self.client.logout()
 
         request = RequestFactory().post("/accounts/login/")
 
-        self.assertIsNone(
-            authenticate(request, username="Mac", password=PASSWORD)
-        )
+        self.assertIsNone(authenticate(request, username="Mac", password=PASSWORD))
 
-        self.assertIsNotNone(
-            authenticate(request, username="Mac", password=NEW_PASSWORD)
-)
+        self.assertIsNotNone(authenticate(request, username="Mac", password=NEW_PASSWORD))
+
     def test_wrong_current_rejected(self):
         """
         Test that when the user enters the wrong current password, it is rejected

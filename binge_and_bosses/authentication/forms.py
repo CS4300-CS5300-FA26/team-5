@@ -3,6 +3,7 @@ from .models import User
 from threading import Thread
 from django import forms
 
+
 class StyledForm:
     """
     Adds bootstrap's form-control to each field for <input> styles
@@ -21,10 +22,12 @@ class SignupForm(StyledForm, UserCreationForm):
     Registration Form for users. By default, the UserCreationForm handles important
     security stuff such as password checking and running Django's validators
     """
+
     email = forms.EmailField(
-        required = True,
+        required=True,
         widget=forms.EmailInput(attrs={"class": "form-control"}),
     )
+
     class Meta(UserCreationForm.Meta):
         model = User
 
@@ -48,18 +51,13 @@ class SignupForm(StyledForm, UserCreationForm):
                         self.add_error(field, error)
         if duplicate:
             # Use one form-level error so its location cannot reveal the taken field.
-            self.add_error(
-                None, ("Unable to create an account with the provided information")
-            )
+            self.add_error(None, ("Unable to create an account with the provided information"))
 
     def clean_email(self):
         email = self.cleaned_data["email"].strip()
 
         if User.objects.filter(email__iexact=email).exists():
-            raise forms.ValidationError(
-                "Unable to create an account with the provided information",
-                code="unique"
-            )
+            raise forms.ValidationError("Unable to create an account with the provided information", code="unique")
         return email
 
 
