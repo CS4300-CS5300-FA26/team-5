@@ -13,7 +13,7 @@ from django.views.decorators.http import require_POST
 from .models import Catalog, Game
 from .igdb_client import search_game
 from .describe import search_by_description
-from .catalog import get_or_import
+from .catalog import get_or_fetch, get_or_import
 from .forms import ReviewForm
 # Create your views here.
 
@@ -170,7 +170,8 @@ def game_search(request):
     })
 
 def game_details(request, game_id):
-    game = get_or_import(game_id)
+    # Read-only: the Game row is only created in add_to_library, which requires login
+    game = get_or_fetch(game_id)
     entry = (
         Catalog.objects.filter(user=request.user, games__igdb_id=game_id).first()
         if request.user.is_authenticated else None

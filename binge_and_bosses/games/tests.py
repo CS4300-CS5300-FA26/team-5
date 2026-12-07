@@ -536,7 +536,7 @@ class GameSearchandDetailsViewTests(TestCase):
         mock_search_game_detail.assert_called_once_with(1)
 
         self.assertContains(response,"Minecraft")
-        self.assertTrue(Game.objects.filter(igdb_id=1).exists())
+        self.assertFalse(Game.objects.filter(igdb_id=1).exists())
         self.assertContains(response,'Nov 18, 2011')
         self.assertContains(response, 'Action, Adventure')
         self.assertContains(response, 'PC (Microsoft Windows)')
