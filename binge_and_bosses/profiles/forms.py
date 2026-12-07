@@ -2,6 +2,7 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import PasswordChangeForm
 from .models import Profile
+from django.contrib.auth.validators import ASCIIUsernameValidator
 
 User = get_user_model()
 MAX_AVATAR_MB = 2
@@ -12,7 +13,7 @@ class UsernameChangeForm(forms.ModelForm):
         label="Current Password",
         widget=forms.PasswordInput(attrs={"class": "form-control"}),
     )
-
+    username = forms.CharField(validators=[ASCIIUsernameValidator()],)
     class Meta:
         model = User
         fields = ["username"]

@@ -244,6 +244,22 @@ class ChangeUsernameTests(TestCase):
         self.user.refresh_from_db()
         self.assertEqual(self.user.username, DIFFERENT_USERNAME)
 
+    def test_non_ascii_is_rejected(self):
+        """
+            Test that usernames containing non-ASCII characters are rejected
+        """
+        print("RAN")
+
+        self.login()
+
+        response = self.post_username("él")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["form"].errors["username"])
+
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.username, "dennis")
+
 
 class ChangePasswordTests(TestCase):
     def setUp(self):
