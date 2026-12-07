@@ -1,6 +1,6 @@
-from django.test import TestCase, override_settings
+from django.test import TestCase, override_settings, RequestFactory
 from django.conf import settings
-from django.contrib.auth import get_user_model
+from django.contrib.auth import get_user_model, authenticate
 from django.urls import reverse
 import shutil
 import tempfile
@@ -270,7 +270,8 @@ class ChangePasswordTests(TestCase):
         """
         Function that logs in the 'Mac' user
         """
-        self.client.login(username="Mac", password=PASSWORD)
+        user = User.objects.get(username="Mac")
+        self.client.force_login(user)
 
     def post_password_change(self, old=PASSWORD, new=NEW_PASSWORD, confirm=None):
         """
@@ -334,11 +335,27 @@ class ChangePasswordTests(TestCase):
         Test that the old password no longer logs the user in once they successfully change their password
         """
         self.login()
-        self.post_password_change()
-        self.client.logout()
-        self.assertFalse(self.client.login(username="Mac", password=PASSWORD))
-        self.assertTrue(self.client.login(username="Mac", password=NEW_PASSWORD))
+        response = self.post_password_change()
 
+        self.assertEqual(response.status_code, 302)
+
+        self.user.refresh_from_db()
+
+        self.assertFalse(self.user.check_password(PASSWORD))
+        self.assertTrue(self.user.check_password(NEW_PASSWORD))
+
+
+        self.client.logout()
+
+        request = RequestFactory().post("/accounts/login/")
+
+        self.assertIsNone(
+            authenticate(request, username="Mac", password=PASSWORD)
+        )
+
+        self.assertIsNotNone(
+            authenticate(request, username="Mac", password=NEW_PASSWORD)
+)
     def test_wrong_current_rejected(self):
         """
         Test that when the user enters the wrong current password, it is rejected
