@@ -145,6 +145,10 @@ exposed in the inbox. Missing or no-longer-actionable requests return 404.
 The page reuses `base.html` and profile avatars, with an initial fallback for users
 without an avatar or profile. No new dependencies are required.
 
-Friend activity is separate (#18). Its queries must select currently accepted
-relationships in either direction; removing a friendship must stop that user's
-activity appearing. This change does not implement or claim to test that feed.
+Friend activity (#18) appears on the same page using saved `Catalog` entries
+marked Playing. It selects accepted friends in either direction and shows each
+player's current game titles, linking to game details when an IGDB ID is available.
+Pending requests, strangers, the viewer's own games and other statuses are excluded.
+Removing a friendship or changing a game's status updates activity on the next page
+load. With no activity, the section links to the add-friend form. No external API
+calls, new models or migrations are needed.
