@@ -3,6 +3,7 @@ from django.contrib.auth import get_user_model
 from django.urls import reverse
 
 from friends.models import Friendship
+from games.models import Catalog, Game
 
 
 def other_player(context):
@@ -92,3 +93,55 @@ def accepted_friend(context):
 @when("I remove them")
 def remove_friend(context):
     context.response = context.test.client.post(reverse("friends:remove", args=[context.relationship.pk]), follow=True)
+
+
+@given('I have friends with games marked "Playing"')
+def friends_playing_games(context):
+    friends_with_games(context, Catalog.Status.PLAYING)
+
+
+@given('I have friends with no games marked "Playing"')
+def friends_not_playing_games(context):
+    friends_with_games(context, Catalog.Status.COMPLETED)
+
+
+def friends_with_games(context, status):
+    context.activity_games = []
+    for index in range(2):
+        friend = get_user_model().objects.create_user(
+            username=f"activity_friend_{index}", email=f"activity{index}@example.com"
+        )
+        sender, recipient = (context.user, friend) if index == 0 else (friend, context.user)
+        Friendship.objects.create(sender=sender, recipient=recipient, accepted=True)
+        for number in range(2):
+            game = Game.objects.create(
+                game_title=f"Adventure {index}-{number}", game_description="Test game", game_rating=0
+            )
+            Catalog.objects.create(user=friend, games=game, status=status)
+            context.activity_games.append((friend, game))
+
+
+@given("I have no friends")
+def no_friends_for_activity(context):
+    context.test.assertFalse(Friendship.objects.exists())
+
+
+@when('I open the "Friends" page')
+def open_friends_page(context):
+    context.response = context.test.client.get(reverse("friends:index"))
+    context.test.assertEqual(context.response.status_code, 200)
+
+
+@then("I see each friend's current games")
+def see_current_games(context):
+    for friend, game in context.activity_games:
+        context.test.assertContains(context.response, friend.username)
+        context.test.assertContains(context.response, game.game_title)
+
+
+@then("I see a prompt to add friends instead of an empty list")
+def see_add_friends_prompt(context):
+    context.test.assertContains(context.response, "No friend activity yet.")
+    context.test.assertContains(context.response, 'href="#add-friend-heading"')
+    for _, game in getattr(context, "activity_games", []):
+        context.test.assertNotContains(context.response, game.game_title)
