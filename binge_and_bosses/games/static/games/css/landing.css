@@ -382,10 +382,7 @@
 
 @keyframes landing-blink { 50% { opacity: 0; } }
 
-/* Find it: the nav bar's search box in AI mode, with two results.
-   --ai comes from navbar.css when it defines one; the fallback is the same gradient. */
-.demo-find { --ai-edge: var(--ai, linear-gradient(120deg, #3b82f6, #8b5cf6 55%, #d946ef)); }
-
+/* Find it: the nav bar's search box in AI mode, with two results. --ai comes from navbar.css. */
 .demo-search {
     display: flex;
     align-items: center;
@@ -393,7 +390,7 @@
     padding: 0.2rem 0.2rem 0.2rem 0.6rem;
     border: 1.5px solid transparent;
     border-radius: 999px;
-    background: linear-gradient(var(--surface), var(--surface)) padding-box, var(--ai-edge) border-box;
+    background: linear-gradient(var(--surface), var(--surface)) padding-box, var(--ai) border-box;
     color: var(--muted);
 }
 
@@ -414,7 +411,7 @@
     gap: 0.2rem;
     padding: 0.2rem 0.5rem;
     border-radius: 999px;
-    background: var(--ai-edge);
+    background: var(--ai);
     color: #fff;
     font-size: 0.6875rem;
     font-weight: 600;
