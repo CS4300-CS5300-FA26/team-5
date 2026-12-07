@@ -7,10 +7,16 @@
 <div class="landing home search">
     <section class="home-top">
         <h1>Search games</h1>
-        <form class="home-search" method="get" role="search">
-            <label class="visually-hidden" for="search-q">Game title</label>
-            <input id="search-q" class="form-control form-control-lg" name="q" value="{{ query }}" placeholder="Search for a game…" required>
+        <form class="home-search search-form" method="get" role="search">
+            <label class="visually-hidden" for="search-q">Game title or description</label>
+            <input id="search-q" class="form-control form-control-lg" name="q" value="{{ query }}" maxlength="300" required
+                   placeholder="{% if mode %}Describe it: a cozy co-op farming game on Switch…{% else %}Search for a game…{% endif %}">
             <button class="btn btn-primary btn-lg btn-arcade" type="submit">Search</button>
+            <fieldset class="search-mode">
+                <legend class="visually-hidden">Search by</legend>
+                <label><input type="radio" name="mode" value="title"{% if not mode %} checked{% endif %}> Title</label>
+                <label><input type="radio" name="mode" value="describe"{% if mode %} checked{% endif %}> Description (AI)</label>
+            </fieldset>
         </form>
     </section>
 
@@ -29,6 +35,7 @@
                 {% if page.paginator.count > page_sizes.0 %}
                     <form class="search-size" method="get">
                         <input type="hidden" name="q" value="{{ query }}">
+                        {% if mode %}<input type="hidden" name="mode" value="{{ mode }}">{% endif %}
                         <label class="hud" for="search-per-page">Show</label>
                         <select id="search-per-page" class="form-select form-select-sm" name="per_page" onchange="this.form.submit()">
                             {% for size in page_sizes %}
@@ -39,6 +46,11 @@
                     </form>
                 {% endif %}
             </div>
+            {% if wanted %}
+                <p class="search-wanted">Looking for:
+                    {% for label in wanted %}<span class="pill">{{ label }}</span>{% endfor %}
+                </p>
+            {% endif %}
             <ul class="search-results">
                 {% for game in page %}
                     <li>
@@ -99,6 +111,7 @@
                     {% endif %}
                     <form method="get">
                         <input type="hidden" name="q" value="{{ query }}">
+                        {% if mode %}<input type="hidden" name="mode" value="{{ mode }}">{% endif %}
                         <input type="hidden" name="per_page" value="{{ per_page }}">
                         <label class="hud" for="search-page">Page</label>
                         <input id="search-page" class="form-control form-control-sm" type="number" name="page"

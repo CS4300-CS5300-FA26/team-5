@@ -44,6 +44,11 @@ IGDB_CLIENT_SECRET=<CLIENT_SECRET_HERE>
 ```
 Django won't start without all three. IGDB uses Twitch accounts: turn on two-factor login on your Twitch account, register an app at [dev.twitch.tv/console/apps](https://dev.twitch.tv/console/apps) (OAuth Redirect URL `http://localhost`, client type Confidential), and copy its Client ID and a new Client Secret. See [IGDB's getting started guide](https://api-docs.igdb.com/#getting-started). For running tests only, `IGDB_CLIENT_ID=test-id` and `IGDB_CLIENT_SECRET=test-secret` are enough, but searches on the running site need real credentials.
 
+Search by description also needs an OpenAI API key (from [platform.openai.com/api-keys](https://platform.openai.com/api-keys)). It's optional: without one, Django still starts and search by title still works.
+```.env
+OPENAI_API_KEY=<OPENAI_API_KEY_HERE>
+```
+
 You can generate a secret key by running
 ```
 python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
@@ -213,4 +218,6 @@ A PR appears in the first matching category; add its manual label before generat
 | 12/5/2026 | Claude Code (Claude Opus 5.5) | Fixed the Codex review finding on #112: a game opened from a later search page now links “Back to results” to that same page and page size, and a details error returns there too. Wrote the unit tests first and saw them fail, then updated the Behave step to match. Ran the unit tests, Behave and Ruff locally. Pushed to the pull request for teammate review. |
 | 12/6/2026 | Claude Code (Claude Opus 5.5) | Fixed a second Codex review finding on #112: a page size like `per_page=²` (which `isdigit()` accepts but `int()` rejects) gave a server error, and now falls back to 10 per page. Added the case to the fallback test first and saw it fail. Ran the unit tests, Behave and Ruff locally. Pushed to the pull request for teammate review. |
 | 11/19/2026 | Claude Code (Claude Opus 5.5) | Redesigned the Search page result cards: uncropped box art, a release-type badge (main game, remake, remaster, port), the year, the IGDB score, a 3-line summary, genres and platform tags. Wrote the unit tests and Behave scenario first. Submitted in a pull request for teammate review. |
+| 11/19/2026 | Claude Code (Claude Opus 5.5) | Researched where AI fits in the project (Jev, recommendations and search), then built search by description: an OpenAI model (`gpt-6-luna`) turns a description into IGDB genres, themes, game modes, platforms, years and a game to compare with, and IGDB finds the games. Wrote the tests first and saw them fail. Ran the unit tests, Behave, coverage and Ruff locally, and checked six descriptions against the real OpenAI and IGDB APIs with a separate dev Twitch app. |
+| 12/05/2026 | Claude Code (Claude Opus 5.5) | Fixed a Codex review finding on #110: search by description now ignores release years that can't become dates (a typo like 20200), so it no longer fails with a server error. Added a test for it. Ran the unit tests, Behave and Ruff locally. |
 | 11/17/2026 | Claude Code (Claude Opus 5.5) | Ran `ruff format` once over the codebase (#36) as a formatting-only commit, listed it in `.git-blame-ignore-revs`, and added a `ruff format --check` step to the `lint` CI job. Ran the unit tests, Behave and coverage locally. Submitted in a pull request for teammate review. |
