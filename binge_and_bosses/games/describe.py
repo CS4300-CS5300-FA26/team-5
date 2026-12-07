@@ -1,8 +1,9 @@
 """
-    Search by description. An OpenAI model reads what a player describes ("a cozy co-op farming game
-    on Switch") and picks IGDB genres, themes, game modes and platforms, a game to compare with and
-    release years. Our code turns those into an IGDB query, so every result is a real IGDB game.
+Search by description. An OpenAI model reads what a player describes ("a cozy co-op farming game
+on Switch") and picks IGDB genres, themes, game modes and platforms, a game to compare with and
+release years. Our code turns those into an IGDB query, so every result is a real IGDB game.
 """
+
 import hashlib
 import json
 from datetime import MAXYEAR
@@ -12,7 +13,7 @@ from openai import OpenAI, OpenAIError
 
 from . import igdb_client
 
-MAX_LENGTH = 300   # the search box allows no more, which keeps each model call small
+MAX_LENGTH = 300  # the search box allows no more, which keeps each model call small
 
 INSTRUCTIONS = """\
 You turn a player's description of the video game they want into search filters for the IGDB game database.
@@ -43,17 +44,18 @@ def _search(text):
     wanted = names and read_description(text, names)
     if not wanted:
         return None
-    for key in ("released_after", "released_before"):   # a typo year like 20200 can't become a date: ignore it
+    for key in ("released_after", "released_before"):  # a typo year like 20200 can't become a date: ignore it
         if wanted[key] is not None and not 1 <= wanted[key] < MAXYEAR:
             wanted[key] = None
-    filters = {kind: [names[kind][name] for name in wanted[kind] if name in names[kind]]
-               for kind in igdb_client.VOCABULARY}
+    filters = {
+        kind: [names[kind][name] for name in wanted[kind] if name in names[kind]] for kind in igdb_client.VOCABULARY
+    }
     filters.update(ids=None, released_after=wanted["released_after"], released_before=wanted["released_before"])
     if wanted["like_title"]:
         similar = igdb_client.similar_games(wanted["like_title"])
         if similar is None:
             return None
-        filters["ids"] = similar or None   # IGDB lists nothing similar: search without the comparison
+        filters["ids"] = similar or None  # IGDB lists nothing similar: search without the comparison
     if not any(filters.values()):
         return [], []
     games = igdb_client.find_games(filters)
@@ -81,8 +83,10 @@ def read_description(text, names):
 
 def _schema(names):
     """The JSON schema for the model's answer: it can only use names IGDB has."""
+
     def one_of(kind):
         return {"type": "array", "items": {"type": "string", "enum": sorted(names[kind])}}
+
     year = {"type": ["integer", "null"]}
     properties = {kind: one_of(kind) for kind in igdb_client.VOCABULARY}
     properties.update(like_title={"type": ["string", "null"]}, released_after=year, released_before=year)

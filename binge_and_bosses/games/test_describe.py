@@ -1,4 +1,5 @@
 """Search by description: the IGDB queries it adds, the model call, and the search page in describe mode."""
+
 import json
 from unittest.mock import Mock, patch
 
@@ -20,11 +21,23 @@ VOCABULARY = {
     "platforms": {"Nintendo Switch": 130, "PC (Microsoft Windows)": 6},
 }
 NOTHING_WANTED = {
-    "genres": [], "themes": [], "game_modes": [], "platforms": [],
-    "like_title": None, "released_after": None, "released_before": None,
+    "genres": [],
+    "themes": [],
+    "game_modes": [],
+    "platforms": [],
+    "like_title": None,
+    "released_after": None,
+    "released_before": None,
 }
-NO_FILTERS = {"genres": [], "themes": [], "game_modes": [], "platforms": [],
-              "ids": None, "released_after": None, "released_before": None}
+NO_FILTERS = {
+    "genres": [],
+    "themes": [],
+    "game_modes": [],
+    "platforms": [],
+    "ids": None,
+    "released_after": None,
+    "released_before": None,
+}
 # A cache of our own, so tests need no Redis and never clear the running app's cache
 LOCAL_CACHE = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
 
@@ -53,16 +66,18 @@ class IgdbDescribeQueryTests(TestCase):
         self.answers = {}
 
     def fake_query(self, body, endpoint="games"):
-        return self.answers[endpoint].pop(0)   # each endpoint answers from its own list, in order
+        return self.answers[endpoint].pop(0)  # each endpoint answers from its own list, in order
 
     def bodies(self):
         return [c.args[0] for c in self.query.call_args_list]
 
     def test_vocabulary_maps_igdb_names_to_ids_and_is_cached(self):
-        self.answers = {"genres": [[{"id": 12, "name": "Role-playing (RPG)"}]],
-                        "themes": [[{"id": 17, "name": "Fantasy"}]],
-                        "game_modes": [[{"id": 3, "name": "Co-operative"}]],
-                        "platforms": [[{"id": 130, "name": "Nintendo Switch"}]]}
+        self.answers = {
+            "genres": [[{"id": 12, "name": "Role-playing (RPG)"}]],
+            "themes": [[{"id": 17, "name": "Fantasy"}]],
+            "game_modes": [[{"id": 3, "name": "Co-operative"}]],
+            "platforms": [[{"id": 130, "name": "Nintendo Switch"}]],
+        }
 
         first = igdb_client.vocabulary()
         second = igdb_client.vocabulary()
@@ -102,16 +117,25 @@ class IgdbDescribeQueryTests(TestCase):
     def test_find_games_needs_every_genre_and_any_platform(self):
         self.answers = {"games": [[STARDEW]]}
 
-        games = igdb_client.find_games({"genres": [13, 12], "themes": [], "game_modes": [3], "platforms": [130, 6],
-                                        "ids": [17000, 4], "released_after": 2016, "released_before": 2016})
+        games = igdb_client.find_games(
+            {
+                "genres": [13, 12],
+                "themes": [],
+                "game_modes": [3],
+                "platforms": [130, 6],
+                "ids": [17000, 4],
+                "released_after": 2016,
+                "released_before": 2016,
+            }
+        )
 
         body = self.bodies()[0]
         self.assertIn("genres = [13,12]", body)
         self.assertIn("game_modes = [3]", body)
         self.assertIn("platforms = (130,6)", body)
         self.assertIn("id = (17000,4)", body)
-        self.assertIn("first_release_date >= 1451606400", body)   # 2016-01-01 UTC
-        self.assertIn("first_release_date < 1483228800", body)    # 2017-01-01 UTC
+        self.assertIn("first_release_date >= 1451606400", body)  # 2016-01-01 UTC
+        self.assertIn("first_release_date < 1483228800", body)  # 2017-01-01 UTC
         self.assertIn("version_parent = null", body)
         self.assertIn("sort total_rating_count desc;", body)
         self.assertNotIn("themes", body)
@@ -143,8 +167,11 @@ class DescribeTests(TestCase):
         self.addCleanup(patcher.stop)
         self.create = self.openai.return_value.responses.create
         self.create.side_effect = lambda **kwargs: Mock(output_text=json.dumps(self.wanted))
-        for name, value in [("vocabulary", VOCABULARY), ("find_games", [{"id": 17000, "name": "Stardew Valley"}]),
-                            ("similar_games", [17000, 4])]:
+        for name, value in [
+            ("vocabulary", VOCABULARY),
+            ("find_games", [{"id": 17000, "name": "Stardew Valley"}]),
+            ("similar_games", [17000, 4]),
+        ]:
             fake = patch(f"games.describe.igdb_client.{name}", return_value=value)
             setattr(self, name, fake.start())
             self.addCleanup(fake.stop)
@@ -264,8 +291,9 @@ class DescribeSearchPageTests(TestCase):
 
         mock_describe.assert_called_once_with("a cozy farming game")
         self.assertIn("Stardew Valley", page.select_one("article").get_text())
-        self.assertEqual([pill.get_text() for pill in page.select(".search-wanted .pill")],
-                         ["Simulator", "Nintendo Switch"])
+        self.assertEqual(
+            [pill.get_text() for pill in page.select(".search-wanted .pill")], ["Simulator", "Nintendo Switch"]
+        )
         self.assertTrue(page.select_one('input[name="mode"][value="describe"]').has_attr("checked"))
         link = page.select_one("article h2 a")["href"]
         self.assertIn("mode=describe", link)
@@ -302,5 +330,6 @@ class DescribeSearchPageTests(TestCase):
         with patch("games.catalog.get_game_details", return_value=None):
             response = self.client.get(reverse("game_details", args=[17000]), {"q": "farming", "mode": "describe"})
 
-        self.assertRedirects(response, reverse("game_search", query={"q": "farming", "mode": "describe"}),
-                             fetch_redirect_response=False)
+        self.assertRedirects(
+            response, reverse("game_search", query={"q": "farming", "mode": "describe"}), fetch_redirect_response=False
+        )
