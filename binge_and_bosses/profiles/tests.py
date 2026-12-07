@@ -413,9 +413,10 @@ class ChangeAvatarTests(TestCase):
 
     def login(self, user):
         """
-        Helper function to login a user
+        Helper function to force login a user
         """
-        self.client.login(username=user, password=PASSWORD)
+        user = User.objects.get(username=user)
+        self.client.force_login(user)
 
     def upload(self, image=None, **kargs):
         """
