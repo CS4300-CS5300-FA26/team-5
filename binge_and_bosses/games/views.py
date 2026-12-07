@@ -187,6 +187,7 @@ def game_details(request, game_id):
         "game": game,
         "error": game is None,
         "query": request.GET.get("q", ""),
+        "mode": _search_mode(request),   # with query, keeps the top bar's search as the player left it
         "search_query": urlencode(search),
         "entry": entry,
         "in_library": entry is not None,
