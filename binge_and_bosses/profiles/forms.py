@@ -8,6 +8,11 @@ MAX_AVATAR_MB = 2
 
 
 class UsernameChangeForm(forms.ModelForm):
+    current_password = forms.CharField(
+        label="Current Password",
+        widget=forms.PasswordInput(attrs={"class": "form-control"}),
+    )
+
     class Meta:
         model = User
         fields = ["username"]
@@ -22,6 +27,15 @@ class UsernameChangeForm(forms.ModelForm):
             raise forms.ValidationError("That username is taken.")
 
         return username
+
+    def clean_current_password(self):
+        password = self.cleaned_data["current_password"]
+
+        # Verify current user's password
+        if not self.instance.check_password(password):
+            raise forms.ValidationError("Incorrect password.")
+
+        return password
 
 
 class StyledPasswordChangeForm(PasswordChangeForm):

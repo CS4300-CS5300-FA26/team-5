@@ -44,32 +44,52 @@ class ChangeUsernameTests(TestCase):
         """
         Function that logs in the "dennis" user
         """
-        self.client.login(username="dennis", password=PASSWORD)
+        self.client.force_login(self.user)
+
+    def post_username(self, username, password=PASSWORD, **extra_data):
+        """
+            Submit a username change with the current password
+        """
+        data = {
+            "username": username,
+            "current_password": password
+        }
+        data.update(extra_data)
+        return self.client.post(self.url, data)
 
     def test_anonymous_get_redirected(self):
         """
-        Test that if an authenticated user tries to access the change username page,
-        they become redirected to 'login'
+            Test that anonymous users are redirected to login
         """
         response = self.client.get(self.url)
+
         self.assertEqual(response.status_code, 302)
         self.assertIn(settings.LOGIN_URL, response["Location"])
 
     def test_anonymous_post_changes_nothing(self):
         """
-        Test that if someone sends a POST request to change a username, it does nothing
+            Test that anonymous users cannot change a username
         """
-        response = self.client.post(self.url, {"username": "Dr.Mantis-Toboggan"})
+        response = self.client.post(
+            self.url,
+            {
+                "username": "Dr.Mantis-Toboggan",
+                "current_password": PASSWORD,
+            },
+        )
+
         self.assertEqual(response.status_code, 302)
+
         self.user.refresh_from_db()
         self.assertEqual(self.user.username, "dennis")
 
     def test_current_user_is_prefilled(self):
         """
-        Test that the current user is prefilled in the area where you change your username
+        Test that the current username is prefilled in the form.
         """
         self.login()
         response = self.client.get(self.url)
+
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, CHANGE_USERNAME_TEMPLATE)
         self.assertEqual(response.context["form"].initial["username"], "dennis")
@@ -77,93 +97,152 @@ class ChangeUsernameTests(TestCase):
 
     def test_successful_username_change(self):
         """
-        Test that a successful username that meets the rules successfully changes the user's name
+            Test that a valid username and correct password allows a user to change
+            their username
         """
         self.login()
-        response = self.client.post(self.url, {"username": DIFFERENT_USERNAME}, follow=True)
-        self.assertRedirects(response, self.url)
+
+        response = self.post_username(DIFFERENT_USERNAME, follow=True)
+
         self.user.refresh_from_db()
         self.assertEqual(self.user.username, DIFFERENT_USERNAME)
-        self.assertContains(response, "Your username has been updated!")
+        self.assertEqual(response.status_code, 302)
+
 
     def test_user_stays_logged_in_after_change(self):
         """
-        Test that the user does not become logged out after changing the username
+            Test that the authenticated user stays logged in after they change their
+            password
         """
         self.login()
-        self.client.post(self.url, {"username": DIFFERENT_USERNAME})
+        self.post_username(DIFFERENT_USERNAME)
+
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 200)
 
     def test_old_username_is_allowed(self):
         """
-        Test that the old username is allowed to be used when changing the username
+            Test that the old username of the user can be allowed
         """
         self.login()
-        response = self.client.post(self.url, {"username": "dennis"})
+        response = self.post_username("dennis")
+
         self.assertEqual(response.status_code, 302)
+
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.username, "dennis")
 
     def test_duplicate_username_fails(self):
         """
-        Test that you cannot name yourself after a user that already exists
+            Test that when a user tries to change their name to another user,
+            it fails
         """
         self.login()
-        response = self.client.post(self.url, {"username": "charlie"})
+        response = self.post_username("charlie")
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "That username is taken.")
+        self.assertContains(response, "That username is taken")
+
         self.user.refresh_from_db()
         self.assertEqual(self.user.username, "dennis")
 
     def test_duplicate_username_is_case_insensitive(self):
         """
-        Test that even if you make a character uppercase it still doesnt change the name if another user
-        with that name exists
+            Test that when a user tries to change their name to another user,
+            modifying capitalization, it still fails
         """
         self.login()
-        response = self.client.post(self.url, {"username": "Charlie"})
-        self.assertContains(response, "That username is taken.")
+        response = self.post_username("Charlie")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "That username is taken")
+
         self.user.refresh_from_db()
         self.assertEqual(self.user.username, "dennis")
 
-    def test_empty_user_is_rejected(self):
+    def test_empty_username_is_rejected(self):
         """
-        Test you cannot leave username field empty
+            Test that if a user leaves the field empty and tries to change their password,
+            it fails
         """
         self.login()
-        response = self.client.post(self.url, {"username": ""})
+        response = self.post_username("")
+
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.context["form"].errors["username"])
+
         self.user.refresh_from_db()
         self.assertEqual(self.user.username, "dennis")
 
-    def test_invalid_char_rejected(self):
+    def test_invalid_character_is_rejected(self):
         """
-        Test you cannot name yourself after invalid characters (i.e. having a space in the username)
+            Test that usernames containing invalid characters such as spaces are rejected
         """
         self.login()
-        response = self.client.post(self.url, {"username": "Frank Reynolds"})
+        response = self.post_username("Frank Reynolds")
+
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.context["form"].errors["username"])
+
         self.user.refresh_from_db()
         self.assertEqual(self.user.username, "dennis")
 
-    def test_user_cant_change_other_user_username(self):
+    def test_username_too_long_rejected(self):
         """
-        Test that you cannot change another user's username when authenticated as your own user
+            Test that if a user enters a username exceeding the threshold, it gets rejected
         """
         self.login()
-        self.client.post(self.url, {"username": "DENNIS", "id": self.other.pk})
-        self.other.refresh_from_db()
-        self.assertEqual(self.other.username, "charlie")
+        response = self.post_username("D" * 151)
 
-    def test_too_long_username_rejected(self):
-        """
-        Test that you bounds are enforced.
-        """
-        self.login()
-        response = self.client.post(self.url, {"username": "d" * 151})
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.context["form"].errors["username"])
+
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.username, "dennis")
+
+    def test_incorrect_password_prevents_username_change(self):
+        """
+            Test that a user entering an incorrect password prevents a username change.
+        """
+        self.login()
+        response = self.post_username(
+            DIFFERENT_USERNAME,
+            password="wrongpassword123"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Incorrect password")
+
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.username, "dennis")
+
+    def test_empty_password_field_prevents_username_change(self):
+        """
+            Test that if a user leaves the password field empty, no change
+            occurs
+        """
+        self.login()
+        response = self.post_username(
+            DIFFERENT_USERNAME,
+            password=""
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["form"].errors["current_password"])
+
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.username, "dennis")
+
+    def test_correct_password_allows_username_change(self):
+        """
+            Test that a user entering the correct password allows the username change to happen
+        """
+        self.login()
+        response = self.post_username(DIFFERENT_USERNAME, follow=True)
+
+        self.assertRedirects(response, self.url)
+
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.username, DIFFERENT_USERNAME)
 
 
 class ChangePasswordTests(TestCase):

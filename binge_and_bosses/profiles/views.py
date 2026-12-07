@@ -15,11 +15,14 @@ def change_username(request):
     if request.method == "POST":
         # NOTE: instance=request.user ensures that only the user can edit themself and no one else.
         form = UsernameChangeForm(request.POST, instance=request.user)
+        is_valid = form.is_valid()
 
         if form.is_valid():
             form.save()
             messages.success(request, "Your username has been updated!")
             return redirect("profiles:change_username")
+        else:
+            request.user.refresh_from_db()
     else:
         form = UsernameChangeForm(instance=request.user)
 
