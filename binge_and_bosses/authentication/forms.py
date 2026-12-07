@@ -1,7 +1,7 @@
 from django.contrib.auth.forms import UserCreationForm, AuthenticationForm, PasswordResetForm, SetPasswordForm
 from .models import User
 from threading import Thread
-
+from django import forms
 
 class StyledForm:
     """
@@ -21,7 +21,10 @@ class SignupForm(StyledForm, UserCreationForm):
     Registration Form for users. By default, the UserCreationForm handles important
     security stuff such as password checking and running Django's validators
     """
-
+    email = forms.EmailField(
+        required = True,
+        widget=forms.EmailInput(attrs={"class": "form-control"}),
+    )
     class Meta(UserCreationForm.Meta):
         model = User
 

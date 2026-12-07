@@ -182,6 +182,19 @@ class SignupTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(get_user_model().objects.count(), 0)
 
+    def test_email_is_required(self):
+        invalid_user_signup = {
+            "username": "newuser200",
+            "email": "",
+            "password1": "PASS202309480291834213gjasoidjfoi",
+            "password2": "PASS202309480291834213gjasoidjfoi",
+        }
+
+        response = self.client.post(self.url, )
+
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["form"].errors["email"])
 
 class LoginTests(TestCase):
     """
