@@ -1,10 +1,11 @@
 """
-    Behave hooks. Scenarios tagged @fake_igdb get fake IGDB answers, so they never call the real API.
-    Steps read the fake games from context.fake_games (context.fake_game is the first one), and can
-    change the answers through the mocks context.search_game and context.get_game_details.
-    Search by description is faked too (context.search_by_description), so no scenario calls OpenAI.
-    Every scenario sends password reset emails right away, instead of in a background thread.
+Behave hooks. Scenarios tagged @fake_igdb get fake IGDB answers, so they never call the real API.
+Steps read the fake games from context.fake_games (context.fake_game is the first one), and can
+change the answers through the mocks context.search_game and context.get_game_details.
+Search by description is faked too (context.search_by_description), so no scenario calls OpenAI.
+Every scenario sends password reset emails right away, instead of in a background thread.
 """
+
 import copy
 from unittest.mock import Mock, patch
 

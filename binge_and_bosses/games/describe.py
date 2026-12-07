@@ -1,8 +1,9 @@
 """
-    Search by description. An OpenAI model reads what a player describes ("zelda but darker", "a cozy co-op
-    farming game on Switch") and suggests real games by title and year, plus a few words on what it
-    understood. IGDB then looks those titles up, so every result is a real IGDB game.
+Search by description. An OpenAI model reads what a player describes ("zelda but darker", "a cozy co-op
+farming game on Switch") and suggests real games by title and year, plus a few words on what it
+understood. IGDB then looks those titles up, so every result is a real IGDB game.
 """
+
 import hashlib
 import json
 
@@ -11,8 +12,8 @@ from openai import OpenAI, OpenAIError
 
 from . import igdb_client
 
-MAX_LENGTH = 300   # the search box allows no more, which keeps each model call small
-MAX_SUGGESTIONS = 12   # a few more than the page shows, since IGDB may not have every title
+MAX_LENGTH = 300  # the search box allows no more, which keeps each model call small
+MAX_SUGGESTIONS = 12  # a few more than the page shows, since IGDB may not have every title
 MAX_LABELS = 4
 
 INSTRUCTIONS = """\
@@ -33,12 +34,15 @@ SCHEMA = {
     "type": "object",
     "properties": {
         "looking_for": {"type": "array", "items": {"type": "string"}},
-        "games": {"type": "array", "items": {
-            "type": "object",
-            "properties": {"title": {"type": "string"}, "year": {"type": ["integer", "null"]}},
-            "required": ["title", "year"],
-            "additionalProperties": False,
-        }},
+        "games": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {"title": {"type": "string"}, "year": {"type": ["integer", "null"]}},
+                "required": ["title", "year"],
+                "additionalProperties": False,
+            },
+        },
     },
     "required": ["looking_for", "games"],
     "additionalProperties": False,
