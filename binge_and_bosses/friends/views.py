@@ -5,6 +5,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
+from games.models import Catalog
 
 from .forms import FriendRequestForm
 from .models import Friendship
@@ -16,6 +17,7 @@ def friends_page(request, form=None):
         .select_related("sender__profile", "recipient__profile")
         .order_by("pk")
     )
+
     accepted, incoming, outgoing = [], [], []
     for relationship in relationships:
         is_sender = relationship.sender_id == request.user.pk
@@ -26,6 +28,14 @@ def friends_page(request, form=None):
             incoming.append(relationship)
         else:
             outgoing.append(relationship)
+    activity = (
+        Catalog.objects.filter(
+            user_id__in=[row.other.pk for row in accepted],
+            status=Catalog.Status.PLAYING,
+        )
+        .select_related("user__profile", "games")
+        .order_by("user__username", "games__game_title", "pk")
+    )
     return render(
         request,
         "friends/index.html",
@@ -35,6 +45,7 @@ def friends_page(request, form=None):
             "friends": [row.other for row in accepted],
             "incoming": incoming,
             "outgoing": outgoing,
+            "activity": activity,
         },
     )
 
