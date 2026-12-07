@@ -7,7 +7,7 @@ from django.core import mail
 from datetime import datetime, timedelta
 from django.conf import settings
 from django.contrib.auth.tokens import PasswordResetTokenGenerator
-
+from axes.models import AccessAttempt
 
 # Create your tests here.
 class SignupTests(TestCase):
@@ -536,3 +536,131 @@ class PasswordResetTests(TestCase):
         self.assertContains(response, "This password is too common.")
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password(self.old_password))
+
+@override_settings(
+    AXES_FAILURE_LIMIT = 3,
+    AXES_COOLOFF_TIME = 0.15,
+    AXES_LOCKOUT_PARAMETERS = ["username"],
+    AXES_RESET_ON_SUCCESS = True,
+    AXES_HTTP_RESPONSE_CODE = 429
+)
+class AxesTests(TestCase):
+    def setUp(self):
+        self.url = reverse("login")
+        self.username = "user_a"
+        self.password = "TesterP@SSw0RD"
+        self.failure_limit = 3
+        self.user = get_user_model().objects.create_user(
+            username = self.username,
+            email="usera@example.com",
+            password=self.password,
+        )
+
+        # Clear Axes in between tests
+        AccessAttempt.objects.all().delete()
+
+    def test_failed_login_is_recorded(self):
+        """
+            Test that when a user enters an incorrect password, it is recorded
+        """
+        self.client.post(self.url, {
+            "username": self.username,
+            "password": "incorrectP2sswordssssss!"
+        })
+
+        self.assertTrue(
+            AccessAttempt.objects.filter(username=self.username)
+        )
+
+    def test_account_locks_after_threshold_exceeded(self):
+        """
+            Test that repeated failed login attempts results in an account logout
+        """
+        for _ in range(self.failure_limit):
+            self.client.post(self.url, {
+                "username": self.user,
+                "password": "WrongP#SsS903802934s"
+            })
+
+        # Test that correct credentials are rejected (threshold exceeded)
+        response = self.client.post(self.url, {
+            "username": self.username,
+            "password": self.password
+        })
+
+        self.assertEqual(response.status_code, 429)
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_successful_login_resets_failed_attempts(self):
+        """
+            Test that a successful login resets the recorded failures
+        """
+        self.client.post(self.url, {
+            "username": self.username,
+            "password": "WrongP@$$W0rd!"
+        })
+
+        self.assertTrue(
+            AccessAttempt.objects.filter(username=self.username).exists()
+        )
+
+        self.client.post(self.url, {
+            "username": self.username,
+            "password": self.password
+        })
+
+        self.assertFalse(
+            AccessAttempt.objects.filter(username=self.username).exists()
+        )
+
+    def test_lockout_does_not_affect_other_users(self):
+        """
+            Test that when an account is locked out, other users can still login
+        """
+        user_b_username = "user_b"
+        user_b_password = "AnotherP@$$word3634252341234"
+
+        get_user_model().objects.create_user(
+            username=user_b_username,
+            email="userb@example.com",
+            password=user_b_password
+        )
+
+        for _ in range(self.failure_limit):
+            self.client.post(self.url, {
+                "username": self.user,
+                "password": "Wr09ngnasoidfuj93"
+            })
+
+        response = self.client.post(self.url, {
+            "username": user_b_username,
+            "password": user_b_password
+        })
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("_auth_user_id", self.client.session)
+
+    def test_lockout_message_appears_on_login_page(self):
+        """
+            Test that the login page displays a lockout message after too many attempts
+        """
+        for _ in range(self.failure_limit):
+            self.client.post(self.url, {
+                "username": self.username,
+                "password": "iasjdrqw094820934"
+            })
+
+        response = self.client.post(self.url, {
+            "username": self.username,
+            "password": self.password
+        })
+
+        self.assertEqual(response.status_code, 429)
+
+        self.assertTemplateUsed(response, "registration/login.html")
+
+        self.assertContains(
+            response,
+            "Account Locked: too many login attempts. Please try again later",
+            status_code=429
+        )
