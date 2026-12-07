@@ -1,4 +1,5 @@
 """Search by description: the model call, the IGDB lookup of the games it suggests, and the search page."""
+
 import json
 from unittest.mock import Mock, patch
 
@@ -26,9 +27,9 @@ def break_cache(test):
         test.addCleanup(patcher.stop)
 
 
-STARDEW = {"id": 17000, "name": "Stardew Valley", "first_release_date": 1456444800}         # 2016
-GOW_2005 = {"id": 549, "name": "God of War", "first_release_date": 1111449600}              # 2005
-GOW_2018 = {"id": 19560, "name": "God of War", "first_release_date": 1524182400}            # 2018
+STARDEW = {"id": 17000, "name": "Stardew Valley", "first_release_date": 1456444800}  # 2016
+GOW_2005 = {"id": 549, "name": "God of War", "first_release_date": 1111449600}  # 2005
+GOW_2018 = {"id": 19560, "name": "God of War", "first_release_date": 1524182400}  # 2018
 MAJORA = {"id": 1030, "name": "The Legend of Zelda: Majora's Mask", "first_release_date": 956275200}
 
 
@@ -62,7 +63,7 @@ class FindTitlesTests(TestCase):
         self.assertEqual([game["id"] for game in games], [17000])
 
     def test_a_shared_title_picks_the_suggested_year_else_the_best_known(self):
-        self.query.return_value = [GOW_2018, GOW_2005]   # IGDB sorts the best known first
+        self.query.return_value = [GOW_2018, GOW_2005]  # IGDB sorts the best known first
 
         self.assertEqual(igdb_client.find_titles([("God of War", 2005)])[0]["id"], 549)
         self.assertEqual(igdb_client.find_titles([("God of War", 1999)])[0]["id"], 19560)
@@ -98,8 +99,10 @@ class DescribeTests(TestCase):
 
     def setUp(self):
         cache.clear()
-        self.answer = {"looking_for": ["Farming", "Co-op"],
-                       "games": [{"title": "Stardew Valley", "year": 2016}, {"title": "Fae Farm", "year": 2023}]}
+        self.answer = {
+            "looking_for": ["Farming", "Co-op"],
+            "games": [{"title": "Stardew Valley", "year": 2016}, {"title": "Fae Farm", "year": 2023}],
+        }
         patcher = patch("games.describe.OpenAI")
         self.openai = patcher.start()
         self.addCleanup(patcher.stop)
@@ -182,8 +185,9 @@ class DescribeSearchPageTests(TestCase):
 
         mock_describe.assert_called_once_with("a cozy farming game")
         self.assertIn("Stardew Valley", page.select_one("article").get_text())
-        self.assertEqual([pill.get_text() for pill in page.select(".search-wanted .pill")],
-                         ["Simulator", "Nintendo Switch"])
+        self.assertEqual(
+            [pill.get_text() for pill in page.select(".search-wanted .pill")], ["Simulator", "Nintendo Switch"]
+        )
         link = page.select_one("article h2 a")["href"]
         self.assertIn("mode=describe", link)
 
@@ -230,5 +234,6 @@ class DescribeSearchPageTests(TestCase):
         with patch("games.catalog.get_game_details", return_value=None):
             response = self.client.get(reverse("game_details", args=[17000]), {"q": "farming", "mode": "describe"})
 
-        self.assertRedirects(response, reverse("game_search", query={"q": "farming", "mode": "describe"}),
-                             fetch_redirect_response=False)
+        self.assertRedirects(
+            response, reverse("game_search", query={"q": "farming", "mode": "describe"}), fetch_redirect_response=False
+        )

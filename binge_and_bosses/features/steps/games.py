@@ -1,7 +1,8 @@
 """
-    Steps for searching and opening game details (stories #9 and #10).
-    IGDB is faked in environment.py for scenarios tagged @fake_igdb.
+Steps for searching and opening game details (stories #9 and #10).
+IGDB is faked in environment.py for scenarios tagged @fake_igdb.
 """
+
 from behave import given, when, then
 from bs4 import BeautifulSoup
 from django.urls import reverse
@@ -49,9 +50,15 @@ def matching_titles_and_covers(context):
     context.test.assertTrue(matching_games(context), "No fake game matches the search")
     for game in matching_games(context):
         context.test.assertContains(context.response, game["name"])
-        context.test.assertIsNotNone(page.find("img", attrs={
-            "src": game["cover"], "alt": game["name"],
-        }))
+        context.test.assertIsNotNone(
+            page.find(
+                "img",
+                attrs={
+                    "src": game["cover"],
+                    "alt": game["name"],
+                },
+            )
+        )
 
 
 @then("I see what the search looked for")
@@ -88,9 +95,15 @@ def click_game(context):
 def game_details(context):
     context.test.assertContains(context.response, context.game["name"])
     page = BeautifulSoup(context.response.content, "html.parser")
-    context.test.assertIsNotNone(page.find("img", attrs={
-        "src": context.game["cover"], "alt": context.game["name"],
-    }))
+    context.test.assertIsNotNone(
+        page.find(
+            "img",
+            attrs={
+                "src": context.game["cover"],
+                "alt": context.game["name"],
+            },
+        )
+    )
     context.test.assertContains(context.response, context.game["summary"])
     for name in context.game["genres"] + context.game["platforms"]:
         context.test.assertContains(context.response, name)
@@ -99,7 +112,8 @@ def game_details(context):
 @then("I stay on the search results")
 def stay_on_search_results(context):
     context.test.assertRedirects(
-        context.response, reverse("game_search", query={"q": context.query, "per_page": 10, "page": 1}),
+        context.response,
+        reverse("game_search", query={"q": context.query, "per_page": 10, "page": 1}),
     )
     matching_titles_and_covers(context)
 
@@ -118,9 +132,15 @@ def open_details(context):
 @then("I see a default cover")
 def default_cover(context):
     page = BeautifulSoup(context.response.content, "html.parser")
-    context.test.assertIsNotNone(page.find("img", attrs={
-        "src": "/static/games/cover-placeholder.svg", "alt": "No cover available",
-    }))
+    context.test.assertIsNotNone(
+        page.find(
+            "img",
+            attrs={
+                "src": "/static/games/cover-placeholder.svg",
+                "alt": "No cover available",
+            },
+        )
+    )
 
 
 @then("each result shows its year, genres, score, summary and platforms")
@@ -128,8 +148,13 @@ def result_details(context):
     page = BeautifulSoup(context.response.content, "html.parser")
     cards = {card.h2.get_text(strip=True): card.get_text(" ", strip=True) for card in page.select("article")}
     for game in matching_games(context):
-        for expected in [game["released"][:4], ", ".join(game["genres"]), f'{game["rating"]:.1f}',
-                         game["summary"], ", ".join(game["platforms"])]:
+        for expected in [
+            game["released"][:4],
+            ", ".join(game["genres"]),
+            f"{game['rating']:.1f}",
+            game["summary"],
+            ", ".join(game["platforms"]),
+        ]:
             context.test.assertIn(expected, cards[game["name"]])
 
 

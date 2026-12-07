@@ -1,0 +1,38 @@
+# Formatting-only commits. GitHub's blame view skips these on its own.
+# For local blame: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Format the codebase with ruff format
+c9b0e7c62b2f3a15366ff29938cc0973ddfe5eb9
+
+# Format the code main added since the first format
+77281445f074c30bcba877499883feb845ba4aeb
+
+# Format the password reset code from main
+94e76ee204c6d5ca6d515e20deb15feef109d31c
+
+# Format the Redis fallback code from main
+d50352fdde93f67fdf7565098141e15edce1d29c
+
+# Format the unknown game ID cache code from main
+ef13421e9816103b407511479c8e8d75d01a7cbb
+
+# Format the password reset Behave code from main
+de9559dd8a5d5dd2a1770ef889507053481d98df
+
+# Format the IGDB search cache key code from main
+04ca8216cfe36fee177ed987b60ab7055eb8d2d8
+
+# Format the search pagination code from main
+1bd009a4e581914802c4d48ae6c4b5ab69233720
+
+# Format the search result card code from main
+bf570644486214d9d3b65a2007e1c2bddab29f45
+
+# Format the search by description code from main
+9f1c48539b51ee482c4f6ced9052bceb657b9042
+
+# Format the AI picks code from main
+74dc45533027d5ab31f7a1cbb73df1210635e3fa
+
+# Format the landing page demo tests from main
+898a3b575c2619d68eeb84a611a0a2ee23b38b6d

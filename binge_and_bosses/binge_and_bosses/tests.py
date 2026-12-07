@@ -15,17 +15,19 @@ from games.models import Game
 
 User = get_user_model()
 
+
 class NavBarUnauthenticated(TestCase):
     """
-        What unauthenticated user's will see for the navbar
+    What unauthenticated user's will see for the navbar
     """
+
     def nav(self, url="/"):
         return BeautifulSoup(self.client.get(url).content, "html.parser").select_one("nav")
 
     def test_navbar_brand_exists_and_links(self):
         """
-            Test that on the navbar at the index, there exists
-            the 'Binge and Bosses' link that redirects to '/'
+        Test that on the navbar at the index, there exists
+        the 'Binge and Bosses' link that redirects to '/'
         """
         response = self.client.get("/")
         self.assertContains(response, 'class="navbar-brand"')
@@ -34,21 +36,21 @@ class NavBarUnauthenticated(TestCase):
 
     def test_login_link_exists(self):
         """
-            Test that on the navbar at the index, there exists
-            the 'Log in' link that will redirect to '/accounts/login'
+        Test that on the navbar at the index, there exists
+        the 'Log in' link that will redirect to '/accounts/login'
         """
         self.assertIsNotNone(self.nav().find("a", href=reverse("login"), string=re.compile("Log in")))
 
     def test_signup_link_exists(self):
         """
-            Test that the signup link in the navbar exists
+        Test that the signup link in the navbar exists
         """
         self.assertIsNotNone(self.nav().find("a", href=reverse("signup"), string=re.compile("Sign up")))
 
     def test_logout_and_greeting_are_hidden(self):
         """
-            Test that, when you are not logged in, you do not see indicators
-            of authentication
+        Test that, when you are not logged in, you do not see indicators
+        of authentication
         """
         response = self.client.get("/")
         self.assertNotContains(response, reverse("logout"))
@@ -56,7 +58,7 @@ class NavBarUnauthenticated(TestCase):
 
     def test_settings_dropdown_is_hidden(self):
         """
-            Test that when not logged in you cannot see 'settings' tab
+        Test that when not logged in you cannot see 'settings' tab
         """
         response = self.client.get("/")
         self.assertNotContains(response, "Settings")
@@ -65,7 +67,7 @@ class NavBarUnauthenticated(TestCase):
 
     def test_same_links_as_a_player(self):
         """
-            Test that visitors see the same Library and Friends links as players; they lead to the login page
+        Test that visitors see the same Library and Friends links as players; they lead to the login page
         """
         links = [a["href"] for a in self.nav().select(".topbar-links a")]
         self.assertEqual(links, [reverse("library"), reverse("friends:index")])
@@ -73,8 +75,9 @@ class NavBarUnauthenticated(TestCase):
 
 class NavBarSearchTests(TestCase):
     """
-        The search box sits in the navbar on every page, with the AI mode switch
+    The search box sits in the navbar on every page, with the AI mode switch
     """
+
     def nav(self, url, params=None):
         return BeautifulSoup(self.client.get(url, params).content, "html.parser").select_one("nav")
 
@@ -123,13 +126,11 @@ class NavBarSearchTests(TestCase):
 
 class NavBarAuthenticated(TestCase):
     """
-        Basic Tests for when a user is authenticated
+    Basic Tests for when a user is authenticated
     """
 
     def setUp(self):
-        self.user = User.objects.create_user(
-            username="tester", password="testpass123"
-        )
+        self.user = User.objects.create_user(username="tester", password="testpass123")
         self.client.force_login(self.user)
 
     def nav(self):
@@ -137,14 +138,14 @@ class NavBarAuthenticated(TestCase):
 
     def test_account_menu_names_the_player(self):
         """
-            Test that the account menu in the navbar names who is logged in
+        Test that the account menu in the navbar names who is logged in
         """
         menu = self.nav().select_one("[data-account-menu]")
         self.assertIn("tester", menu.get_text())
 
     def test_logout_form_is_shown(self):
         """
-            Test that the logout functionality is there
+        Test that the logout functionality is there
         """
         response = self.client.get("/")
         self.assertContains(response, f'action="{reverse("logout")}"')
@@ -153,7 +154,7 @@ class NavBarAuthenticated(TestCase):
 
     def test_login_link_is_hidden(self):
         """
-            Test that the login and sign up buttons no longer exist once authenticated
+        Test that the login and sign up buttons no longer exist once authenticated
         """
         nav = self.nav()
         self.assertIsNone(nav.find("a", href=reverse("login")))
@@ -161,7 +162,7 @@ class NavBarAuthenticated(TestCase):
 
     def test_library_link_is_shown(self):
         """
-            Test that both the word Library and the link to Library are present
+        Test that both the word Library and the link to Library are present
         """
         response = self.client.get("/")
         self.assertContains(response, reverse("library"))
@@ -169,7 +170,7 @@ class NavBarAuthenticated(TestCase):
 
     def test_settings_link_visible(self):
         """
-            Test that when you are logged in, the settings tab exists
+        Test that when you are logged in, the settings tab exists
         """
         response = self.client.get("/")
         self.assertContains(response, "Settings")
@@ -179,11 +180,12 @@ class NavBarAuthenticated(TestCase):
 
     def test_current_page_is_marked(self):
         """
-            Test that the navbar marks the page you are on
+        Test that the navbar marks the page you are on
         """
         page = BeautifulSoup(self.client.get(reverse("library")).content, "html.parser")
         current = page.select_one('nav .topbar-links a[aria-current="page"]')
         self.assertEqual(current["href"], reverse("library"))
+
 
 class HttpsSettingsTests(TestCase):
     """Heroku sets DYNO on every dyno; there the site is HTTPS only. Locally it stays plain HTTP."""
