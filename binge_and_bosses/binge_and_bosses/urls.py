@@ -22,7 +22,7 @@ from django.conf.urls.static import static
 
 urlpatterns = [
     path("friends/", include("friends.urls")),
-    path("admin/", admin.site.urls),
+    path(settings.DJANGO_ADMIN_URL, admin.site.urls),
     path("accounts/", include("authentication.urls")),
     path("", include("games.urls")),
     path("profiles/", include("profiles.urls")),

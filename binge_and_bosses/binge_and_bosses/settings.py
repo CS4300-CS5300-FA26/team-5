@@ -251,3 +251,5 @@ AXES_IPWARE_PROXY_COUNT = 1
 AXES_USE_ATTEMPT_EXPIRATION = True
 AXES_RESET_ON_SUCCESS = True
 AXES_LOCKOUT_CALLABLE = "authentication.views.axes_lockout"
+
+DJANGO_ADMIN_URL = config("DJANGO_ADMIN_URL", default="admin/")
