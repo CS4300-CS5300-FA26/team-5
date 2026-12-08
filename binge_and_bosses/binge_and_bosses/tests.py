@@ -190,12 +190,8 @@ class NavBarAuthenticated(TestCase):
 class HttpsSettingsTests(TestCase):
     """Heroku sets DYNO on every dyno; there the site is HTTPS only. Locally it stays plain HTTP."""
 
-    def load_settings(self, **env):
-        # Import settings in a fresh process, since they're read once at startup.
-        code = (
-            "import json; from django.conf import settings as s; print(json.dumps([s.SECURE_PROXY_SSL_HEADER,"
-            " s.SECURE_SSL_REDIRECT, s.SESSION_COOKIE_SECURE, s.CSRF_COOKIE_SECURE]))"
-        )
+    def run_with_settings(self, code, **env):
+        # Run in a fresh process, since settings are read once at startup.
         clean_env = {key: value for key, value in os.environ.items() if key != "DYNO"}
         result = subprocess.run(
             [sys.executable, "-c", code],
@@ -206,6 +202,26 @@ class HttpsSettingsTests(TestCase):
             check=True,
         )
         return json.loads(result.stdout)
+
+    def load_settings(self, **env):
+        return self.run_with_settings(
+            "import json; from django.conf import settings as s; print(json.dumps([s.SECURE_PROXY_SSL_HEADER,"
+            " s.SECURE_SSL_REDIRECT, s.SESSION_COOKIE_SECURE, s.CSRF_COOKIE_SECURE]))",
+            **env,
+        )
+
+    def hsts_header(self, **env):
+        # An HTTPS request (as Heroku's router forwards it) passed through Django's SecurityMiddleware.
+        # secure=True makes it HTTPS locally too, so HSTS turned on outside Heroku would show up.
+        return self.run_with_settings(
+            "import json, django; django.setup();"
+            " from django.http import HttpResponse; from django.middleware.security import SecurityMiddleware;"
+            " from django.test import RequestFactory;"
+            " request = RequestFactory().get('/', secure=True, HTTP_X_FORWARDED_PROTO='https');"
+            " response = SecurityMiddleware(lambda request: HttpResponse())(request);"
+            " print(json.dumps(response.headers.get('Strict-Transport-Security')))",
+            **env,
+        )
 
     def test_heroku_redirects_to_https_and_uses_secure_cookies(self):
         proxy_header, redirect, session_secure, csrf_secure = self.load_settings(DYNO="web.1")
@@ -220,6 +236,12 @@ class HttpsSettingsTests(TestCase):
         self.assertFalse(redirect)
         self.assertFalse(session_secure)
         self.assertFalse(csrf_secure)
+
+    def test_heroku_sends_hsts_for_a_year_including_subdomains(self):
+        self.assertEqual(self.hsts_header(DYNO="web.1"), "max-age=31536000; includeSubDomains")
+
+    def test_local_runs_send_no_hsts(self):
+        self.assertIsNone(self.hsts_header())
 
 
 class ContentSecurityPolicyTests(TestCase):
