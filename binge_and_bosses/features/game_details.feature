@@ -8,8 +8,10 @@ Feature: Game details
     When I click a game
     Then I see its cover, genre(s), platform(s), and description
 
+  # Logged in: only players' last search is kept for an outage. A visitor's comes from the Redis cache.
   Scenario: Details fail to load
-    Given search results are on the screen
+    Given I am logged in
+    And search results are on the screen
     And the game database is unavailable
     When I click a game
     Then I see "Could not load game details. Try again."

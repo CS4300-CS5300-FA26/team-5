@@ -12,7 +12,8 @@ from django.views.decorators.http import require_POST
 from .models import Catalog, Game
 from .igdb_client import search_game
 from .describe import search_by_description
-from .catalog import get_or_import
+from .catalog import find_game, get_or_import
+from .limits import over_limit, too_many_requests
 from .forms import ReviewForm
 # Create your views here.
 
@@ -126,6 +127,13 @@ SAVED_RESULT_FIELDS = ["id", "name", "cover", "released", "rating", "kind", "gen
 # Search page sizes for the "Show" menu. The first one is the default.
 SEARCH_PAGE_SIZES = [10, 25, 50, 100]
 
+# Requests a visitor can make a minute (games/limits.py). Searches and game pages can call IGDB, which
+# allows the whole site about 4 calls a second. Search by description calls OpenAI too, which costs money.
+RATE_LIMITS = {"search": 30, "describe": 10, "details": 60}
+
+# The search box's maxlength
+MAX_QUERY_LENGTH = 300
+
 
 # return search results from IGDB based on user input, return error on empty
 def _search_mode(request):
@@ -134,8 +142,11 @@ def _search_mode(request):
 
 
 def game_search(request):
-    query = request.GET.get("q", "").strip()
+    query = request.GET.get("q", "").strip()[:MAX_QUERY_LENGTH]
     mode = _search_mode(request)
+    scope = mode or "search"
+    if query and over_limit(request, scope, RATE_LIMITS[scope]):
+        return too_many_requests(request)
     wanted = []
     if not query:
         games = []
@@ -144,8 +155,9 @@ def game_search(request):
     else:
         games = search_game(query)
     last_search = request.session.get("last_search", {})
-    if games:
-        # Keep what search.html shows, so the results survive an IGDB outage.
+    if games and request.user.is_authenticated:
+        # Keep what search.html shows, so the results survive an IGDB outage. Not for visitors:
+        # that would save a session for every search a script makes.
         request.session["last_search"] = {
             "q": query,
             "mode": mode,
@@ -195,7 +207,9 @@ def game_search(request):
 
 
 def game_details(request, game_id):
-    game = get_or_import(game_id)
+    if over_limit(request, "details", RATE_LIMITS["details"]):
+        return too_many_requests(request)
+    game = find_game(game_id)
     entry = (
         Catalog.objects.filter(user=request.user, games__igdb_id=game_id).first()
         if request.user.is_authenticated

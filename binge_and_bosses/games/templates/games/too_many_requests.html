@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Too many requests | Binge and Bosses{% endblock %}
+{% block extra_head %}
+    {% include "games/_landing_head.html" %}
+{% endblock %}
+{% block content %}
+<div class="landing home">
+    <div class="home-panel">
+        <h1>Too many requests</h1>
+        <p>You've opened a lot of pages in the last minute. Wait a minute, then try again.</p>
+        <a href="{% url 'index' %}">Back to the home page</a>
+    </div>
+</div>
+{% endblock %}

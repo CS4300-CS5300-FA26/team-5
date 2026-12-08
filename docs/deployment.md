@@ -22,8 +22,9 @@ The Heroku app needs these config vars:
 - `REDIS_URL` set to a Redis service reachable from Heroku, using the provider's full connection URL (including TLS and authentication when required). The local Compose container only serves local development.
 - `REDIS_SSL_VERIFY=False` for Heroku Key-Value Store only: it uses self-signed certificates. TLS encryption remains enabled through `rediss://`, but this setting disables server certificate verification. Other providers default to certificate verification; do not disable it when trusted certificates are available.
 - `DATABASE_URL` set to the Neon PostgreSQL connection string with SSL enabled
+- `RATE_LIMIT_ENABLED` (optional) turns the per-visitor limits on searches and game pages on or off. It defaults to on when `DEBUG=False`, so production needs nothing. It's off by default for local runs and tests, so they don't count against each other in your local Redis.
 
-On Heroku the site is HTTPS only. Heroku sets `DYNO` on every dyno, so when it's set, `settings.py` redirects `http://` to `https://` and marks the session and CSRF cookies secure. Local runs don't set `DYNO`, so they stay on plain HTTP. HSTS is still off.
+On Heroku the site is HTTPS only. Heroku sets `DYNO` on every dyno, so when it's set, `settings.py` redirects `http://` to `https://` and marks the session and CSRF cookies secure. Local runs don't set `DYNO`, so they stay on plain HTTP. HSTS is still off. Behind Heroku's router every request comes from the router's address, so the rate limits read the visitor's address from the last `X-Forwarded-For` entry when `DYNO` is set. The router adds that entry; anything before it came from the visitor.
 
 Keep credentials in Heroku config vars, never in the repository or local test `.env` files. The first release migration creates the schema in the empty Neon database. No Render data migration is needed.
 

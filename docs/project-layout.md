@@ -24,6 +24,8 @@ team-5/
 │       ├── views.py           ← home, library, IGDB search and details views
 │       ├── igdb_client.py     ← search_game and get_game_details call IGDB; find_titles looks up the games search by description suggests
 │       ├── describe.py        ← search by description: an OpenAI model suggests games, IGDB confirms them
+│       ├── catalog.py         ← find_game shows a game without saving it; get_or_import saves it when a player adds it
+│       ├── limits.py          ← per-visitor limits on searches and game pages (429 page past the limit)
 │       ├── urls.py
 │       ├── templates/games/   ← index.html (visitor landing page), home.html (player home page), library.html, search.html, details.html, plus _cover/_stars partials
 │       ├── static/games/css/  ← landing.css (shared by the landing, home, library, search and game pages)
@@ -50,7 +52,7 @@ Using the home page as the example:
 
 New features follow the same path: URL → view → model → template.
 
-Search and details fetch IGDB data through `games/igdb_client.py`, which gets and caches the Twitch access token IGDB needs. Adding a game imports its metadata into `Game` through `games/catalog.py`. The library stores each player's saved games as `Catalog` entries, with their status, rating and review. The game page shows everyone's ratings and reviews; library owners can save their own through `ReviewForm`.
+Search and details fetch IGDB data through `games/igdb_client.py`, which gets and caches the Twitch access token IGDB needs. Opening a game page shows IGDB's data without saving it. Adding a game to a library imports its metadata into `Game` through `games/catalog.py`. Searches and game pages are limited per visitor (IP address) in `games/limits.py`, so a script can't use up the site's IGDB rate limit or OpenAI budget. Each visitor gets 30 title searches, 10 searches by description, and 60 game pages a minute. The library stores each player's saved games as `Catalog` entries, with their status, rating and review. The game page shows everyone's ratings and reviews; library owners can save their own through `ReviewForm`.
 
 ## Pages
 | URL | Name | What it is |

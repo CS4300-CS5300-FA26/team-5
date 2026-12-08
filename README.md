@@ -44,7 +44,7 @@ IGDB_CLIENT_SECRET=<CLIENT_SECRET_HERE>
 ```
 Django won't start without all three. IGDB uses Twitch accounts: turn on two-factor login on your Twitch account, register an app at [dev.twitch.tv/console/apps](https://dev.twitch.tv/console/apps) (OAuth Redirect URL `http://localhost`, client type Confidential), and copy its Client ID and a new Client Secret. See [IGDB's getting started guide](https://api-docs.igdb.com/#getting-started). For running tests only, `IGDB_CLIENT_ID=test-id` and `IGDB_CLIENT_SECRET=test-secret` are enough, but searches on the running site need real credentials.
 
-Search by description also needs an OpenAI API key (from [platform.openai.com/api-keys](https://platform.openai.com/api-keys)). It's optional: without one, Django still starts and search by title still works.
+Search by description also needs an OpenAI API key (from [platform.openai.com/api-keys](https://platform.openai.com/api-keys)).
 ```.env
 OPENAI_API_KEY=<OPENAI_API_KEY_HERE>
 ```
@@ -224,4 +224,6 @@ A PR appears in the first matching category; add its manual label before generat
 | 12/06/2026 | Claude Code (Claude Opus 5.5) | Fixed a Codex review finding on #116: a game opened from AI picks now keeps AI mode on in the top bar, so pressing Enter repeats the description search instead of running a title search. Merging #112 had dropped the mode from the game page. Wrote a test first and saw it fail. Ran the unit tests, Behave and Ruff locally. |
 | 11/19/2026 | Claude Code (Claude Opus 5.5) | Redesigned the landing page's step demos: a status menu in place of the 5 status pills, a Find it demo that matches the new search box and result cards, and health bars on the step labels. Updated the two landing tests for the new markup, ran the unit tests, Behave and Ruff, and checked the page in dark mode, light mode and at phone width. Submitted in a pull request for teammate review. |
 | 11/17/2026 | Claude Code (Claude Opus 5.5) | Ran `ruff format` once over the codebase (#36) as a formatting-only commit, listed it in `.git-blame-ignore-revs`, and added a `ruff format --check` step to the `lint` CI job. Ran the unit tests, Behave and coverage locally. Submitted in a pull request for teammate review. |
+| 12/07/2026 | Claude Code (Claude Opus 5.5) | Fixed security report finding F3 (anonymous requests drive unlimited IGDB calls). Added per-visitor limits on searches, searches by description, and game pages, stopped saving a `Game` row when someone only opens a game page, stopped saving visitors' searches in the session, and cut searches to the search box's 300 characters. Wrote the tests first and saw them fail. Ran the unit tests, Behave, coverage and Ruff locally. Submitted in a pull request for teammate review. |
 | 12/07/2026 | OpenAI Codex | Helped implement Story 11 friend activity (#18): corrected the activity query placement, added the Friends page activity section, and wrote unit tests and Behave scenarios. |
+

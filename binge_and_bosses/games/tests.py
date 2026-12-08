@@ -512,6 +512,8 @@ class GameSearchandDetailsViewTests(TestCase):
 
     @patch("games.views.search_game")
     def test_search_failure_shows_last_results_for_same_query(self, mock_search_game):
+        # Only players' searches are kept for an outage
+        self.client.force_login(get_user_model().objects.create_user(username="p1", password="Gr8Backlog!42"))
         mock_search_game.return_value = [
             {"id": 1, "name": "Minecraft", "cover": "https://example.com/m.jpg", "released": None},
         ]
@@ -559,7 +561,7 @@ class GameSearchandDetailsViewTests(TestCase):
         mock_search_game_detail.assert_called_once_with(1)
 
         self.assertContains(response, "Minecraft")
-        self.assertTrue(Game.objects.filter(igdb_id=1).exists())
+        self.assertFalse(Game.objects.filter(igdb_id=1).exists())  # opening a game doesn't save it
         self.assertContains(response, "Nov 18, 2011")
         self.assertContains(response, "Action, Adventure")
         self.assertContains(response, "PC (Microsoft Windows)")
@@ -743,6 +745,8 @@ class SearchPageTests(TestCase):
         self.assertEqual(card.select_one(".search-kind").get_text(strip=True), "Main game")
 
     def test_details_survive_an_igdb_outage_with_a_short_summary(self, mock_search):
+        # Only players' searches are kept for an outage
+        self.client.force_login(get_user_model().objects.create_user(username="p1", password="Gr8Backlog!42"))
         mock_search.return_value = [
             {
                 "id": 1,
@@ -787,6 +791,8 @@ class SearchPageTests(TestCase):
         self.assertNotIn("In library", self.page().get_text())
 
     def test_year_survives_an_igdb_outage(self, mock_search):
+        # Only players' searches are kept for an outage
+        self.client.force_login(get_user_model().objects.create_user(username="p1", password="Gr8Backlog!42"))
         mock_search.return_value = self.RESULTS
         self.page()
         mock_search.return_value = None
