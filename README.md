@@ -14,7 +14,6 @@ Binge & Bosses is a backlog management and social interaction platform geared fo
 - Review games they have played
 - See the activity of their friends
 - Get game recommendations
-- Track the time spent in-game
 
 The live site is at [bingeandbosses.com](https://bingeandbosses.com).
 
