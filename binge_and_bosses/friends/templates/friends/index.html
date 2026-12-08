@@ -92,7 +92,12 @@
                 {% for relationship in outgoing %}
                     <li class="list-group-item d-flex align-items-center justify-content-between gap-3">
                         {% include "friends/_player.html" with player=relationship.other %}
-                        <span class="badge text-bg-secondary">Pending</span>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="badge text-bg-secondary">Pending</span>
+                            <form method="post" action="{% url 'friends:cancel' relationship.pk %}">
+                                {% csrf_token %}<button class="btn btn-outline-secondary btn-sm" aria-label="Cancel request to {{ relationship.other.username }}" type="submit">Cancel</button>
+                            </form>
+                        </div>
                     </li>
                 {% empty %}<li class="list-group-item text-body-secondary">No pending sent requests.</li>{% endfor %}
             </ul>

@@ -15,6 +15,7 @@ from .describe import search_by_description
 from .catalog import find_game, get_or_import
 from .limits import over_limit, too_many_requests
 from .forms import ReviewForm
+from .recommend import PAGE_SIZE, recommend_games, recommendation_count
 # Create your views here.
 
 
@@ -128,8 +129,22 @@ SAVED_RESULT_FIELDS = ["id", "name", "cover", "released", "rating", "kind", "gen
 SEARCH_PAGE_SIZES = [10, 25, 50, 100]
 
 # Requests a visitor can make a minute (games/limits.py). Searches and game pages can call IGDB, which
-# allows the whole site about 4 calls a second. Search by description calls OpenAI too, which costs money.
-RATE_LIMITS = {"search": 30, "describe": 10, "details": 60}
+# allows the whole site about 4 calls a second. Description search and recommendations also call OpenAI.
+RATE_LIMITS = {"search": 30, "describe": 10, "details": 60, "recommend": 10}
+
+
+@login_required
+def recommendations(request):
+    if over_limit(request, "recommend", RATE_LIMITS["recommend"]):
+        return too_many_requests(request)
+    count = recommendation_count(request.GET.get("count", ""))
+    needed, picks, more = recommend_games(request.user, count)
+    return render(
+        request,
+        "games/recommendations.html",
+        {"needed": needed, "picks": picks, "error": picks is None, "next_count": count + PAGE_SIZE if more else None},
+    )
+
 
 # The search box's maxlength
 MAX_QUERY_LENGTH = 300

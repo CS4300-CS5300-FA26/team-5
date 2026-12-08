@@ -1,16 +1,32 @@
+import random
+from datetime import timedelta
+
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
-from django.db import IntegrityError, transaction
+from django.db import transaction
 from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.utils.formats import date_format
 from django.views.decorators.http import require_POST
 from games.limits import over_limit, too_many_requests
 from games.models import Catalog
 
 from .forms import FriendRequestForm
 from .models import Block, Friendship
+
+DECLINE_COOLDOWN = timedelta(days=7)
+
+# One of these, picked at random, when a player sends a friend request to themselves
+SELF_REQUEST_MESSAGES = (
+    "You're already your own best friend.",
+    "Bold move, but you can't friend yourself. Try someone else!",
+    "Player 1, meet Player 1. You've already met.",
+    "No co-op with yourself, sorry! Find a player 2.",
+    "That's you! You're already in your own party.",
+)
 
 # Friend requests a player can send a minute. The form says whether a username exists, and the
 # sent list would show it anyway, so a limit is what stops a script from listing every player.
@@ -31,7 +47,7 @@ def _lock_pair(first_id, second_id):
 
 def friends_page(request, form=None):
     relationships = (
-        Friendship.objects.filter(Q(sender=request.user) | Q(recipient=request.user))
+        Friendship.objects.filter(Q(sender=request.user) | Q(recipient=request.user), declined_at__isnull=True)
         .select_related("sender__profile", "recipient__profile")
         .order_by("pk")
     )
@@ -89,31 +105,42 @@ def send(request):
     if recipient is None:
         form.add_error("username", "No player with that username")
     elif recipient == request.user:
-        form.add_error("username", "You cannot add yourself.")
+        form.add_error("username", random.choice(SELF_REQUEST_MESSAGES))
     else:
         _lock_pair(request.user.pk, recipient.pk)
         if _block_exists(request.user.pk, recipient.pk):
             form.add_error("username", "You can't send a friend request to this player.")
             return friends_page(request, form)
-        pair = Q(sender=request.user, recipient=recipient) | Q(sender=recipient, recipient=request.user)
-        relationship = Friendship.objects.filter(pair).first()
-        if relationship is None:
-            try:
-                with transaction.atomic():
-                    Friendship.objects.create(sender=request.user, recipient=recipient)
-            except IntegrityError:
-                # Another request for this pair may have won the race.
-                relationship = Friendship.objects.filter(pair).first()
-                if relationship is None:
-                    raise
-            else:
-                messages.success(request, "Friend request sent.")
-                return redirect("friends:index")
-        messages.info(
-            request, "You are already friends." if relationship.accepted else "A request is already pending."
-        )
-        return redirect("friends:index")
+        return _send_to_player(request, recipient)
     return friends_page(request, form)
+
+
+def _send_to_player(request, recipient):
+    pair = Q(sender=request.user, recipient=recipient) | Q(sender=recipient, recipient=request.user)
+    with transaction.atomic():
+        # If a concurrent insert wins, get_or_create retries the lookup with the same lock.
+        relationship, created = (
+            Friendship.objects.select_for_update()
+            .filter(pair)
+            .get_or_create(defaults={"sender": request.user, "recipient": recipient})
+        )
+        if not created:
+            if relationship.declined_at is None:
+                messages.info(
+                    request, "You are already friends." if relationship.accepted else "A request is already pending."
+                )
+                return redirect("friends:index")
+            available_at = relationship.declined_at + DECLINE_COOLDOWN
+            if relationship.sender_id == request.user.pk and timezone.now() < available_at:
+                retry_time = date_format(timezone.localtime(available_at), r"M j, Y \a\t H:i T")
+                messages.info(request, f"You can send {recipient.username} another request after {retry_time}.")
+                return redirect("friends:index")
+            relationship.sender = request.user
+            relationship.recipient = recipient
+            relationship.declined_at = None
+            relationship.save(update_fields=["sender", "recipient", "declined_at"])
+    messages.success(request, "Friend request sent.")
+    return redirect("friends:index")
 
 
 @login_required
@@ -121,7 +148,11 @@ def send(request):
 def accept(request, pk):
     with transaction.atomic():
         relationship = get_object_or_404(
-            Friendship.objects.select_for_update(), pk=pk, recipient=request.user, accepted=False
+            Friendship.objects.select_for_update(),
+            pk=pk,
+            recipient=request.user,
+            accepted=False,
+            declined_at__isnull=True,
         )
         if _block_exists(request.user.pk, relationship.sender_id):
             raise Http404
@@ -136,10 +167,31 @@ def accept(request, pk):
 def decline(request, pk):
     with transaction.atomic():
         relationship = get_object_or_404(
-            Friendship.objects.select_for_update(), pk=pk, recipient=request.user, accepted=False
+            Friendship.objects.select_for_update(),
+            pk=pk,
+            recipient=request.user,
+            accepted=False,
+            declined_at__isnull=True,
+        )
+        relationship.declined_at = timezone.now()
+        relationship.save(update_fields=["declined_at"])
+    messages.success(request, "Friend request declined.")
+    return redirect("friends:index")
+
+
+@login_required
+@require_POST
+def cancel(request, pk):
+    with transaction.atomic():
+        relationship = get_object_or_404(
+            Friendship.objects.select_for_update(),
+            pk=pk,
+            sender=request.user,
+            accepted=False,
+            declined_at__isnull=True,
         )
         relationship.delete()
-    messages.success(request, "Friend request declined.")
+    messages.success(request, "Friend request cancelled.")
     return redirect("friends:index")
 
 
@@ -160,6 +212,8 @@ def remove(request, pk):
 @login_required
 @require_POST
 def block(request, user_id):
+    if over_limit(request, "friend_request", FRIEND_REQUESTS_PER_MINUTE):  # each reply names a player
+        return too_many_requests(request)
     player = get_object_or_404(get_user_model().objects.exclude(pk=request.user.pk), pk=user_id)
     with transaction.atomic():
         _lock_pair(request.user.pk, player.pk)
@@ -174,6 +228,8 @@ def block(request, user_id):
 @login_required
 @require_POST
 def unblock(request, user_id):
+    if over_limit(request, "friend_request", FRIEND_REQUESTS_PER_MINUTE):  # each reply names a player
+        return too_many_requests(request)
     player = get_object_or_404(get_user_model().objects.exclude(pk=request.user.pk), pk=user_id)
     Block.objects.filter(blocker=request.user, blocked=player).delete()
     messages.success(request, f"Unblocked {player.username}.")

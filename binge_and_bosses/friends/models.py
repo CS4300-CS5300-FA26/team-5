@@ -9,6 +9,7 @@ class Friendship(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="friendships_received"
     )
     accepted = models.BooleanField(default=False)
+    declined_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         constraints = [

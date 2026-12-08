@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Recommendations | Binge and Bosses{% endblock %}
+{% block extra_head %}
+    {% include "games/_landing_head.html" %}
+{% endblock %}
+{% block content %}
+<div class="landing search recommendations">
+    <header class="search-top">
+        <h1>Recommendations</h1>
+    </header>
+
+    {% if needed %}
+        <p class="home-panel home-muted">Rate {{ needed }} more game{{ needed|pluralize }} in <a href="{% url 'library' %}">your library</a> to get recommendations.</p>
+    {% elif error %}
+        <p class="alert alert-danger" role="alert">Could not load recommendations. Try again.</p>
+    {% elif picks %}
+        <ul class="search-results">
+            {% for game in picks %}
+                <li id="pick-{{ forloop.counter }}">
+                    {% url 'game_details' game.id as details_url %}
+                    {% include "games/_search_card.html" with game=game details_url=details_url reason=game.reason only %}
+                </li>
+            {% endfor %}
+        </ul>
+        {% if next_count %}
+            <div class="search-pages">
+                <a class="search-page-button" href="?count={{ next_count }}#pick-{{ picks|length|add:1 }}" data-ai-loading="recommendations">Load more results</a>
+            </div>
+        {% endif %}
+        <p class="search-credit">Game data provided by <a href="https://www.igdb.com">IGDB</a>.</p>
+    {% else %}
+        <p class="home-panel home-muted">No recommendations found. Rate more games in <a href="{% url 'library' %}">your library</a> to get new picks.</p>
+        {# Every cached pick may be in the library now; the next batch can still have new ones #}
+        {% if next_count %}
+            <div class="search-pages">
+                <a class="search-page-button" href="?count={{ next_count }}#pick-1" data-ai-loading="recommendations">Load more results</a>
+            </div>
+        {% endif %}
+    {% endif %}
+</div>
+{% endblock %}
