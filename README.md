@@ -46,7 +46,7 @@ IGDB_CLIENT_SECRET=<CLIENT_SECRET_HERE>
 ```
 Django won't start without all three. IGDB uses Twitch accounts: turn on two-factor login on your Twitch account, register an app at [dev.twitch.tv/console/apps](https://dev.twitch.tv/console/apps) (OAuth Redirect URL `http://localhost`, client type Confidential), and copy its Client ID and a new Client Secret. See [IGDB's getting started guide](https://api-docs.igdb.com/#getting-started). For running tests only, `IGDB_CLIENT_ID=test-id` and `IGDB_CLIENT_SECRET=test-secret` are enough, but searches on the running site need real credentials.
 
-Search by description also needs an OpenAI API key (from [platform.openai.com/api-keys](https://platform.openai.com/api-keys)).
+Search by description and Recommendations also need an OpenAI API key (from [platform.openai.com/api-keys](https://platform.openai.com/api-keys)). Without it, the rest of the site still works.
 ```.env
 OPENAI_API_KEY=<OPENAI_API_KEY_HERE>
 ```
@@ -86,6 +86,7 @@ Expected output: `connected`. To stop Redis, run `docker compose stop redis` fro
 cd binge_and_bosses
 uv run python manage.py runserver
 ```
+With `DEBUG=True`, Django prints emails (such as password reset links) in the terminal instead of sending them.
 
 ## How to run the tests
 After Steps 1–3, run the tests from the `binge_and_bosses/` directory (the one containing `manage.py`):
@@ -136,8 +137,6 @@ Dependabot (`.github/dependabot.yml`) opens one grouped PR a month for Python pa
 ## AI code review
 Codex (the `chatgpt-codex-connector` bot) reviews every pull request. It's set up in the team's [Codex settings](https://chatgpt.com/codex/cloud/settings/general), not in a workflow. It reviews when a PR is opened or marked ready, and when someone comments `@codex review`. It may also re-review after later pushes on its own. Findings show up as review comments tagged P0 (most severe) to P3. The review is advisory: a teammate still has to review and approve before merging, and every P0 and P1 finding needs a fix or a reply first. To change what Codex looks for, edit the *Review guidelines* section of [`AGENTS.md`](AGENTS.md#review-guidelines).
 
-The OpenAI review workflow (`ai-review.yml`) that used to do this was disabled and has been removed.
-
 ## Pull request labels and release notes
 Automatic labels: `ci` for `.github/**`; `tests` for `tests.py`, any `tests/` folder, and `binge_and_bosses/features/**`; `documentation` for `**/*.md`.
 Add `feature` by hand for new user-facing behavior, or `bug` for fixes.
@@ -152,6 +151,7 @@ A PR appears in the first matching category; add its manual label before generat
 | 2  | Add games, set status, rate & review games |
 | 3  | Review games, friend connections, profile customization, review ratings from friends |
 | 4  | AI Recommendations (AI API integration using backlog as context; one line recommendation), Friend activity |
+
 ## AI Usage Log
 
 | Date       | AI        | Use  |
@@ -230,7 +230,6 @@ A PR appears in the first matching category; add its manual label before generat
 | 12/07/2026 | OpenAI Codex | Helped implement Story 11 friend activity (#18): corrected the activity query placement, added the Friends page activity section, and wrote unit tests and Behave scenarios. |
 | 12/08/2026 | Codex (GPT-6.2 Sol), Claude Code (Claude Opus 5.5) | Claude Code scoped the platform details story (#111). Codex linked platform tags on search and recommendation cards to IGDB platform pages, made long lists expandable, and added platform versions, hardware facts, official websites, and popular games. Codex wrote unit tests and Behave scenarios and checked the pages on desktop and mobile with fake IGDB responses. Submitted in a pull request for teammate review. |
 | 12/08/2026 | Codex (GPT-6.2 Sol), Claude Code (Claude Opus 5.5) | Claude Code planned the work for #137. Codex wrote the failing unit tests and Behave scenarios, added the Cancel button and seven-day cooldown after a decline, updated the project layout docs, and ran the full test suite. Submitted in a pull request for teammate review. |
-
 | 12/07/2026 | Claude Opus 5.5 | Assisted in enabling HSTS and added a CSP that has both a reporting mode and an eforcing mode that can be toggled between. Also created test to verify behavior of both modes of the CSP. Also helped update the deployment doc to reflect changes.|
 | 12/08/2026 | Claude Code (Claude Opus 5.5) | For the security report's F4 (#131): wrote failing tests first, then declared the username and email fields on our own `User` model (ASCII usernames, reserved names, a case-insensitive email constraint), and added per-IP limits to signup and friend requests. Checked production for data the new constraint would reject (none). Submitted in a pull request for teammate review. |
 | 12/08/2026 | Claude Code (Claude Opus 5.5) | For the security report's hardening items (#135): wrote a failing test, then added middleware so signed-in pages send `Cache-Control: no-store`. Also added a read-only `permissions:` block to CI, pinned actions by commit SHA and removed the unused `djangorestframework`. Submitted in a pull request for teammate review. |
