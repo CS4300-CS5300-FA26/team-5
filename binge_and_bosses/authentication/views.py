@@ -11,7 +11,7 @@ SIGNUPS_PER_MINUTE = 10
 # Create your views here.
 def signup(request):
     # Source: https://www.pythontutorial.net/django-tutorial/django-registration/
-    if request.method == "GET":
+    if request.method != "POST":
         form = SignupForm()
     else:
         if over_limit(request, "signup", SIGNUPS_PER_MINUTE):

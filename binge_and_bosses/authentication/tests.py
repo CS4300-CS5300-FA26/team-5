@@ -747,7 +747,8 @@ class AccountIdentityTests(TestCase):
         self.assertFalse(AbstractUser._meta.get_field("email").unique)
 
     @override_settings(CACHES=LOCAL_CACHE, RATE_LIMIT_ENABLED=True)
-    def test_signup_attempts_are_rate_limited(self):
+    @mock.patch("games.limits.time.time", return_value=1_000_000.0)  # one rate-limit window for the whole test
+    def test_signup_attempts_are_rate_limited(self, _time):
         """
         Each signup attempt says whether a username is taken, so a visitor gets only a few a minute
         """
