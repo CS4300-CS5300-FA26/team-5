@@ -52,7 +52,7 @@ if ON_HEROKU:
     SECURE_SSL_REDIRECT = True
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
-    SECURE_HSTS_SECONDS = 3600 # Raise to 31536000 once confirmed working
+    SECURE_HSTS_SECONDS = 31536000
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
 
 # Per-visitor limits on pages that call IGDB or OpenAI (games/limits.py). On when DEBUG is off, as in
