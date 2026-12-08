@@ -18,3 +18,15 @@ class Friendship(models.Model):
                 Least("sender", "recipient"), Greatest("sender", "recipient"), name="friendship_unique_pair"
             ),
         ]
+
+
+class Block(models.Model):
+    blocker = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="blocks_made")
+    blocked = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="blocks_received")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=~models.Q(blocker=models.F("blocked")), name="block_not_self"),
+            models.UniqueConstraint(fields=["blocker", "blocked"], name="block_unique_direction"),
+        ]

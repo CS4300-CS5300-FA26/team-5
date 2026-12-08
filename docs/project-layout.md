@@ -125,7 +125,7 @@ A player can describe the game they want ("zelda but darker", "a cozy co-op farm
 
 We first had the model pick IGDB genres, themes, game modes and platforms, but those lists can't say "third-person", "shorter" or "darker", so those searches came back wrong.
 
-## Friends (Story 10 / #15)
+## Friends
 
 The `friends/` app owns `Friendship`: a sender, recipient, and accepted flag.
 A pending record becomes a mutual friendship when the recipient accepts it.
@@ -134,13 +134,20 @@ Declining or removing deletes the record; either player can send a new request a
 A request in the opposite direction stays pending until the recipient explicitly accepts.
 Usernames are matched exactly, consistent with account login, and surrounding whitespace is stripped.
 
+Story 15 (#139) adds `Block`, which records who blocked whom. Blocking deletes any
+friendship or pending request between the two players and stops requests in both
+directions. Each player sees the blocks they created and can remove them. If both
+players block each other, both have to unblock before either can send a request.
+
 | URL | Name | Behavior |
 | --- | --- | --- |
-| `/friends/` | `friends:index` | Login required; accepted friends, incoming requests, sent requests, and username form. |
+| `/friends/` | `friends:index` | Lists friends, friend activity, incoming and sent requests, and the player's blocks. Has a form to send a request by username. |
 | `/friends/send/` | `friends:send` | Send a request to a username. |
 | `/friends/<pk>/accept/` | `friends:accept` | Only the recipient can accept a pending request. |
 | `/friends/<pk>/decline/` | `friends:decline` | Only the recipient can decline a pending request. |
 | `/friends/<pk>/remove/` | `friends:remove` | Either participant can remove an accepted friendship. |
+| `/friends/block/<user_id>/` | `friends:block` | Block a player and remove any friendship or pending request with them. |
+| `/friends/unblock/<user_id>/` | `friends:unblock` | Remove the signed-in player's block on that player. |
 
 All actions require login, POST, and CSRF protection. Other users' requests are not
 exposed in the inbox. Missing or no-longer-actionable requests return 404.
