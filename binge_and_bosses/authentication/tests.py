@@ -1,4 +1,5 @@
 from django.test import TestCase, override_settings
+from django.db import IntegrityError, transaction
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 import re
@@ -8,6 +9,9 @@ from datetime import datetime, timedelta
 from django.conf import settings
 from django.contrib.auth.tokens import PasswordResetTokenGenerator
 from axes.models import AccessAttempt
+from django.contrib.auth.models import AbstractUser
+
+from .views import SIGNUPS_PER_MINUTE
 
 
 # Create your tests here.
@@ -682,3 +686,75 @@ class AxesTests(TestCase):
         self.assertContains(
             response, "Account Locked: too many login attempts. Please try again later", status_code=429
         )
+
+
+LOCAL_CACHE = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+
+
+class AccountIdentityTests(TestCase):
+    """
+    Usernames and emails can't be used to pass as another player (security report F4)
+    """
+
+    def setUp(self):
+        self.User = get_user_model()
+
+    def signup(self, username, email="new_player@example.com"):
+        password = "SuperSecur302984357880347fgshjfjshdfs"
+        data = {"username": username, "email": email, "password1": password, "password2": password}
+        return self.client.post(reverse("signup"), data)
+
+    def test_signup_rejects_look_alike_usernames(self):
+        """
+        Cyrillic "а" and dotless "ı" look like Latin letters, so "аlice" could pass as "alice"
+        """
+        for username in ("аlice", "alıce"):
+            with self.subTest(username=username):
+                response = self.signup(username)
+                self.assertEqual(response.status_code, 200)
+                self.assertTrue(response.context["form"].errors["username"])
+                self.assertFalse(self.User.objects.exists())
+
+    def test_signup_rejects_reserved_usernames(self):
+        for username in ("admin", "Staff", "SUPPORT", "moderator", "bingeandbosses"):
+            with self.subTest(username=username):
+                response = self.signup(username)
+                self.assertEqual(response.status_code, 200)
+                self.assertTrue(response.context["form"].errors["username"])
+                self.assertFalse(self.User.objects.exists())
+
+    def test_database_rejects_case_variant_email(self):
+        """
+        The database itself refuses a second account on the same mailbox, so admin-created users and
+        two signups racing each other can't get one past the signup form
+        """
+        self.User.objects.create_user(username="alice", email="alice@example.com")
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            self.User.objects.create_user(username="dupmail", email="Alice@Example.com")
+
+    def test_accounts_without_email_do_not_collide(self):
+        """
+        Email is optional for accounts made in the admin, and a blank email isn't a mailbox
+        """
+        self.User.objects.create_user(username="first", email="")
+        self.User.objects.create_user(username="second", email="")
+        self.assertEqual(self.User.objects.filter(email="").count(), 2)
+
+    def test_django_user_field_is_not_changed(self):
+        """
+        Our User declares its own email field instead of editing the one Django's AbstractUser shares
+        """
+        self.assertFalse(AbstractUser._meta.get_field("email").unique)
+
+    @override_settings(CACHES=LOCAL_CACHE, RATE_LIMIT_ENABLED=True)
+    def test_signup_attempts_are_rate_limited(self):
+        """
+        Each signup attempt says whether a username is taken, so a visitor gets only a few a minute
+        """
+        for n in range(SIGNUPS_PER_MINUTE):
+            self.assertEqual(self.signup("", email=f"p{n}@example.com").status_code, 200)
+        response = self.signup("late_player", email="late@example.com")
+        self.assertEqual(response.status_code, 429)
+        self.assertFalse(self.User.objects.filter(username="late_player").exists())
+        # Opening the page doesn't count
+        self.assertEqual(self.client.get(reverse("signup")).status_code, 200)

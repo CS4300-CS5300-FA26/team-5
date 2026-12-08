@@ -1,11 +1,14 @@
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
-from django.test import Client, TestCase
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
 from games.models import Catalog, Game
 
 from .models import Friendship
+from .views import FRIEND_REQUESTS_PER_MINUTE
+
+LOCAL_CACHE = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
 
 
 class FriendRequestTests(TestCase):
@@ -224,3 +227,22 @@ class FriendActivityTests(TestCase):
         Friendship.objects.create(sender=self.viewer, recipient=self.bob, accepted=True)
         self.entry(self.bob, "Local game")
         self.assertContains(self.client.get(reverse("friends:index")), "Local game")
+
+
+@override_settings(
+    CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}, RATE_LIMIT_ENABLED=True
+)
+class FriendRequestLimitTests(TestCase):
+    """
+    The friend form says whether a username exists, so a player can only send so many requests a minute
+    """
+
+    def test_friend_requests_are_rate_limited(self):
+        alice = get_user_model().objects.create_user(username="alice", email="alice@example.com")
+        get_user_model().objects.create_user(username="bob", email="bob@example.com")
+        self.client.force_login(alice)
+        for n in range(FRIEND_REQUESTS_PER_MINUTE):
+            self.client.post(reverse("friends:send"), {"username": f"nobody{n}"})
+        response = self.client.post(reverse("friends:send"), {"username": "bob"})
+        self.assertEqual(response.status_code, 429)
+        self.assertFalse(Friendship.objects.exists())
