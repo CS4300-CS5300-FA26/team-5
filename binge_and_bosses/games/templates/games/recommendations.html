@@ -30,6 +30,12 @@
         <p class="search-credit">Game data provided by <a href="https://www.igdb.com">IGDB</a>.</p>
     {% else %}
         <p class="home-panel home-muted">No recommendations found. Rate more games in <a href="{% url 'library' %}">your library</a> to get new picks.</p>
+        {# Every cached pick may be in the library now; the next batch can still have new ones #}
+        {% if next_count %}
+            <div class="search-pages">
+                <a class="search-page-button" href="?count={{ next_count }}#pick-1" data-ai-loading="recommendations">Load more results</a>
+            </div>
+        {% endif %}
     {% endif %}
 </div>
 {% endblock %}

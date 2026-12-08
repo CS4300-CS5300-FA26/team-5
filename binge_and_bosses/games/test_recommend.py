@@ -146,6 +146,20 @@ class RecommendationTests(TestCase):
         self.page(30)
         self.assertEqual(self.create.call_count, 2)
 
+    def test_load_more_stays_when_every_cached_pick_is_now_owned(self):
+        self.assertEqual(len(self.page().select("main article")), 1)
+        game = Game.objects.create(igdb_id=42, game_title="New game", game_rating=4)
+        Catalog.objects.create(user=self.player, games=game, status=Catalog.Status.PLAYING)  # backlog unchanged
+
+        page = self.page()
+        self.assertEqual(page.select("main article"), [])
+        self.assertEqual(page.select_one('main a[data-ai-loading="recommendations"]')["href"], "?count=20#pick-1")
+
+        self.suggest(["Next game"])
+        self.igdb.return_value = [{"id": 43, "name": "Next game", "first_release_date": 1704067200}]
+        titles = [card.h2.get_text(strip=True) for card in self.page(20).select("main article")]
+        self.assertEqual(titles, ["Next game"])
+
     def test_a_count_above_fifty_shows_at_most_fifty_and_hides_load_more(self):
         for first, last in [(1, 30), (31, 60)]:
             self.suggest([f"Pick {i}" for i in range(first, last + 1)])
