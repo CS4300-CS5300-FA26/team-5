@@ -1,19 +1,25 @@
+from datetime import timedelta
+
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
-from django.db import IntegrityError, transaction
+from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.utils.formats import date_format
 from django.views.decorators.http import require_POST
 from games.models import Catalog
 
 from .forms import FriendRequestForm
 from .models import Friendship
 
+DECLINE_COOLDOWN = timedelta(days=7)
+
 
 def friends_page(request, form=None):
     relationships = (
-        Friendship.objects.filter(Q(sender=request.user) | Q(recipient=request.user))
+        Friendship.objects.filter(Q(sender=request.user) | Q(recipient=request.user), declined_at__isnull=True)
         .select_related("sender__profile", "recipient__profile")
         .order_by("pk")
     )
@@ -67,25 +73,36 @@ def send(request):
     elif recipient == request.user:
         form.add_error("username", "You cannot add yourself.")
     else:
-        pair = Q(sender=request.user, recipient=recipient) | Q(sender=recipient, recipient=request.user)
-        relationship = Friendship.objects.filter(pair).first()
-        if relationship is None:
-            try:
-                with transaction.atomic():
-                    Friendship.objects.create(sender=request.user, recipient=recipient)
-            except IntegrityError:
-                # Another request for this pair may have won the race.
-                relationship = Friendship.objects.filter(pair).first()
-                if relationship is None:
-                    raise
-            else:
-                messages.success(request, "Friend request sent.")
-                return redirect("friends:index")
-        messages.info(
-            request, "You are already friends." if relationship.accepted else "A request is already pending."
-        )
-        return redirect("friends:index")
+        return _send_to_player(request, recipient)
     return friends_page(request, form)
+
+
+def _send_to_player(request, recipient):
+    pair = Q(sender=request.user, recipient=recipient) | Q(sender=recipient, recipient=request.user)
+    with transaction.atomic():
+        # If a concurrent insert wins, get_or_create retries the lookup with the same lock.
+        relationship, created = (
+            Friendship.objects.select_for_update()
+            .filter(pair)
+            .get_or_create(defaults={"sender": request.user, "recipient": recipient})
+        )
+        if not created:
+            if relationship.declined_at is None:
+                messages.info(
+                    request, "You are already friends." if relationship.accepted else "A request is already pending."
+                )
+                return redirect("friends:index")
+            available_at = relationship.declined_at + DECLINE_COOLDOWN
+            if relationship.sender_id == request.user.pk and timezone.now() < available_at:
+                retry_time = date_format(timezone.localtime(available_at), r"M j, Y \a\t H:i T")
+                messages.info(request, f"You can send {recipient.username} another request after {retry_time}.")
+                return redirect("friends:index")
+            relationship.sender = request.user
+            relationship.recipient = recipient
+            relationship.declined_at = None
+            relationship.save(update_fields=["sender", "recipient", "declined_at"])
+    messages.success(request, "Friend request sent.")
+    return redirect("friends:index")
 
 
 @login_required
@@ -93,7 +110,11 @@ def send(request):
 def accept(request, pk):
     with transaction.atomic():
         relationship = get_object_or_404(
-            Friendship.objects.select_for_update(), pk=pk, recipient=request.user, accepted=False
+            Friendship.objects.select_for_update(),
+            pk=pk,
+            recipient=request.user,
+            accepted=False,
+            declined_at__isnull=True,
         )
         relationship.accepted = True
         relationship.save(update_fields=["accepted"])
@@ -106,10 +127,31 @@ def accept(request, pk):
 def decline(request, pk):
     with transaction.atomic():
         relationship = get_object_or_404(
-            Friendship.objects.select_for_update(), pk=pk, recipient=request.user, accepted=False
+            Friendship.objects.select_for_update(),
+            pk=pk,
+            recipient=request.user,
+            accepted=False,
+            declined_at__isnull=True,
+        )
+        relationship.declined_at = timezone.now()
+        relationship.save(update_fields=["declined_at"])
+    messages.success(request, "Friend request declined.")
+    return redirect("friends:index")
+
+
+@login_required
+@require_POST
+def cancel(request, pk):
+    with transaction.atomic():
+        relationship = get_object_or_404(
+            Friendship.objects.select_for_update(),
+            pk=pk,
+            sender=request.user,
+            accepted=False,
+            declined_at__isnull=True,
         )
         relationship.delete()
-    messages.success(request, "Friend request declined.")
+    messages.success(request, "Friend request cancelled.")
     return redirect("friends:index")
 
 

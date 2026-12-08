@@ -6,8 +6,8 @@ from friends.models import Friendship
 from games.models import Catalog, Game
 
 
-def other_player(context):
-    context.other = get_user_model().objects.create_user(username="friend_player", email="friend@example.com")
+def other_player(context, username="friend_player"):
+    context.other = get_user_model().objects.create_user(username=username, email=f"{username}@example.com")
     context.friend_username = context.other.username
 
 
@@ -45,8 +45,8 @@ def no_request(context):
 
 
 @given("a pending request")
-def pending_request(context):
-    other_player(context)
+def pending_request(context, username="friend_player"):
+    other_player(context, username)
     context.test.client.force_login(context.other)
     context.test.client.post(reverse("friends:send"), {"username": context.user.username})
     context.relationship = Friendship.objects.get()
@@ -74,14 +74,18 @@ def both_friends(context):
         context.test.assertContains(response, friend.username)
 
 
-@then("that player does not appear in my friends list")
 @then("we disappear from each other's friends list")
+def removed_friend_is_hidden(context):
+    not_friends(context)
+    context.test.assertFalse(Friendship.objects.exists())
+
+
+@then("that player does not appear in my friends list")
 def not_friends(context):
     for user in (context.user, context.other):
         context.test.client.force_login(user)
         response = context.test.client.get(reverse("friends:index"))
         context.test.assertEqual(response.context["friends"], [])
-    context.test.assertFalse(Friendship.objects.exists())
 
 
 @given("a friend")
@@ -93,6 +97,65 @@ def accepted_friend(context):
 @when("I remove them")
 def remove_friend(context):
     context.response = context.test.client.post(reverse("friends:remove", args=[context.relationship.pk]), follow=True)
+
+
+@given('I sent a friend request to "{username}"')
+def sent_request(context, username):
+    other_player(context, username)
+    send_request(context)
+    context.test.assertContains(context.response, "Friend request sent.")
+    context.relationship = context.response.context["outgoing"][0]
+
+
+@when("I cancel it")
+def cancel_request(context):
+    url = reverse("friends:cancel", args=[context.relationship.pk])
+    context.test.assertContains(context.response, f'<form method="post" action="{url}">')
+    context.response = context.test.client.post(url, follow=True)
+    context.test.assertContains(context.response, "Friend request cancelled.")
+
+
+@given('"{username}" declined my friend request')
+def recipient_declined(context, username):
+    sent_request(context, username)
+    context.test.client.force_login(context.other)
+    decline_request(context)
+    context.test.client.force_login(context.user)
+
+
+@given('I declined a friend request from "{username}"')
+def i_declined(context, username):
+    pending_request(context, username)
+    decline_request(context)
+
+
+@when('I send "{username}" another request')
+@when('I send "{username}" a friend request')
+def send_to_username(context, username):
+    context.friend_username = username
+    send_request(context)
+
+
+@then("I am told when I can send one again")
+def retry_date_is_shown(context):
+    context.test.assertRegex(
+        context.response.content.decode(), rf"You can send {context.friend_username} another request after \w{{3}} \d"
+    )
+
+
+@then('"{username}" no longer has a request from me')
+@then('"{username}" has no new request')
+def recipient_has_no_request(context, username):
+    context.test.assertEqual(context.other.username, username)
+    context.test.client.force_login(context.other)
+    response = context.test.client.get(reverse("friends:index"))
+    context.test.assertEqual(response.context["incoming"], [])
+
+
+@then('"{username}" sees my request')
+def recipient_sees_request(context, username):
+    context.test.assertEqual(context.other.username, username)
+    pending_for_recipient(context)
 
 
 @given('I have friends with games marked "Playing"')

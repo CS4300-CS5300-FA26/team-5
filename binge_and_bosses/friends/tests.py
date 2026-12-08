@@ -1,3 +1,6 @@
+from datetime import UTC, datetime, timedelta
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.test import Client, TestCase
@@ -66,14 +69,85 @@ class FriendRequestTests(TestCase):
             self.assertContains(self.send(other.username), "You are already friends.")
         self.assertEqual(Friendship.objects.count(), 1)
 
-    def test_decline_allows_a_later_request(self):
+    def test_decline_blocks_resending_until_seven_days_have_passed(self):
+        declined_at = datetime(2026, 12, 8, 12, 30, tzinfo=UTC)
+        with patch("django.utils.timezone.now", return_value=declined_at) as clock:
+            self.client.force_login(self.alice)
+            self.send()
+            relationship = Friendship.objects.get()
+            self.client.force_login(self.bob)
+            self.assertContains(self.action("decline", relationship), "Friend request declined.")
+            self.client.force_login(self.alice)
+
+            can_resend_at = datetime(2026, 12, 15, 12, 30, tzinfo=UTC)
+            clock.return_value = can_resend_at - timedelta(microseconds=1)
+            response = self.send()
+            self.assertContains(response, "You can send bob another request after Dec 15, 2026 at 12:30 UTC.")
+            self.assertEqual(response.context["outgoing"], [])
+            relationship.refresh_from_db()
+            self.assertEqual(relationship.declined_at, declined_at)
+
+            clock.return_value = can_resend_at
+            response = self.send()
+            self.assertContains(response, "Friend request sent.")
+            self.assertEqual(response.context["outgoing"], [relationship])
+            self.client.force_login(self.bob)
+            response = self.client.get(reverse("friends:index"))
+            self.assertEqual(response.context["incoming"], [relationship])
+
+    def test_declined_request_is_hidden_and_cannot_be_acted_on(self):
+        self.send()
+        relationship = Friendship.objects.get()
+        game = Game.objects.create(game_title="Adventure", game_description="Test game", game_rating=0)
+        for user in (self.alice, self.bob):
+            Catalog.objects.create(user=user, games=game, status=Catalog.Status.PLAYING)
+        self.client.force_login(self.bob)
+        self.assertContains(self.action("decline", relationship), "Friend request declined.")
+        for action in ("accept", "decline"):
+            self.assertEqual(self.action(action, relationship).status_code, 404)
+        for user in (self.alice, self.bob):
+            self.client.force_login(user)
+            response = self.client.get(reverse("friends:index"))
+            self.assertFalse(any(response.context[name] for name in ("incoming", "outgoing", "friends", "activity")))
+        self.client.force_login(self.alice)
+        self.assertEqual(self.action("cancel", relationship).status_code, 404)
+        self.assertTrue(Friendship.objects.filter(pk=relationship.pk).exists())
+
+    def test_recipient_who_declined_can_send_a_request_in_reverse(self):
         self.send()
         relationship = Friendship.objects.get()
         self.client.force_login(self.bob)
         self.action("decline", relationship)
-        self.assertFalse(Friendship.objects.exists())
+        response = self.send("alice")
+        self.assertContains(response, "Friend request sent.")
+        self.assertEqual(response.context["outgoing"], [relationship])
+        self.client.force_login(self.alice)
+        response = self.client.get(reverse("friends:index"))
+        self.assertEqual(response.context["incoming"], [relationship])
+        self.assertContains(response, reverse("friends:accept", args=[relationship.pk]))
+
+    def test_sender_can_cancel_then_send_again(self):
+        response = self.send()
+        relationship = Friendship.objects.get()
+        cancel_url = reverse("friends:cancel", args=[relationship.pk])
+        self.assertContains(response, f'<form method="post" action="{cancel_url}">')
+        self.assertContains(self.action("cancel", relationship), "Friend request cancelled.")
+        self.client.force_login(self.bob)
+        response = self.client.get(reverse("friends:index"))
+        self.assertEqual(response.context["incoming"], [])
         self.client.force_login(self.alice)
         self.assertContains(self.send(), "Friend request sent.")
+
+    def test_recipient_stranger_and_friends_cannot_cancel(self):
+        self.send()
+        relationship = Friendship.objects.get()
+        for user in (self.eve, self.bob):
+            self.client.force_login(user)
+            self.assertEqual(self.action("cancel", relationship).status_code, 404)
+        self.action("accept", relationship)
+        self.client.force_login(self.alice)
+        self.assertEqual(self.action("cancel", relationship).status_code, 404)
+        self.assertTrue(Friendship.objects.get().accepted)
 
     def test_either_friend_can_remove_and_both_lists_update(self):
         for remover in (self.alice, self.bob):
@@ -111,7 +185,8 @@ class FriendRequestTests(TestCase):
         self.send()
         relationship = Friendship.objects.get()
         urls = [reverse("friends:send")] + [
-            reverse(f"friends:{action}", args=[relationship.pk]) for action in ("accept", "decline", "remove")
+            reverse(f"friends:{action}", args=[relationship.pk])
+            for action in ("accept", "decline", "cancel", "remove")
         ]
         csrf_client = Client(enforce_csrf_checks=True)
         csrf_client.force_login(self.bob)
