@@ -9,4 +9,6 @@ urlpatterns = [
     path("<int:pk>/decline/", views.decline, name="decline"),
     path("<int:pk>/cancel/", views.cancel, name="cancel"),
     path("<int:pk>/remove/", views.remove, name="remove"),
+    path("block/<int:user_id>/", views.block, name="block"),
+    path("unblock/<int:user_id>/", views.unblock, name="unblock"),
 ]

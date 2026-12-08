@@ -6,10 +6,11 @@ from django.db import IntegrityError, transaction
 
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from games.models import Catalog, Game
 
-from .models import Friendship
+from .models import Block, Friendship
 from .views import FRIEND_REQUESTS_PER_MINUTE, SELF_REQUEST_MESSAGES
 
 LOCAL_CACHE = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
@@ -228,6 +229,67 @@ class FriendRequestTests(TestCase):
                 with self.assertRaises(IntegrityError), transaction.atomic():
                     Friendship.objects.create(sender=sender, recipient=recipient)
 
+    def test_block_deletes_pending_accepted_or_declined_relationship_in_either_direction(self):
+        other_pair = Friendship.objects.create(sender=self.alice, recipient=self.eve)
+        states = [{"accepted": False}, {"accepted": True}, {"accepted": False, "declined_at": timezone.now()}]
+        for sender, recipient in ((self.alice, self.bob), (self.bob, self.alice)):
+            for state in states:
+                with self.subTest(sender=sender.username, **state):
+                    relationship = Friendship.objects.create(sender=sender, recipient=recipient, **state)
+                    self.assertContains(self.action("block", self.bob), "Blocked bob.")
+                    self.assertFalse(Friendship.objects.filter(pk=relationship.pk).exists())
+                    self.assertTrue(Friendship.objects.filter(pk=other_pair.pk).exists())
+                    self.action("unblock", self.bob)
+
+    def test_block_is_idempotent_and_rejects_requests_in_both_directions(self):
+        self.action("block", self.bob)
+        self.action("block", self.bob)
+        self.assertEqual(Block.objects.count(), 1)
+        for sender, recipient in ((self.alice, self.bob), (self.bob, self.alice)):
+            self.client.force_login(sender)
+            form = self.send(recipient.username).context["form"]
+            self.assertEqual(form.errors["username"], ["You can't send a friend request to this player."])
+        self.assertFalse(Friendship.objects.exists())
+        self.assertContains(self.client.get(reverse("friends:index")), "No blocked players.")
+
+    def test_unblock_only_removes_the_signed_in_players_block(self):
+        self.action("block", self.bob)
+        self.client.force_login(self.bob)
+        self.action("block", self.alice)
+        self.assertContains(self.action("unblock", self.alice), "Unblocked alice.")
+        form = self.send("alice").context["form"]
+        self.assertIn("username", form.errors)
+        self.client.force_login(self.alice)
+        self.action("unblock", self.bob)
+        self.client.force_login(self.bob)
+        self.assertContains(self.send("alice"), "Friend request sent.")
+
+    def test_accept_rejects_a_pending_request_if_a_block_exists(self):
+        request = Friendship.objects.create(sender=self.bob, recipient=self.alice)
+        for blocker, blocked in ((self.alice, self.bob), (self.bob, self.alice)):
+            block = Block.objects.create(blocker=blocker, blocked=blocked)
+            self.assertEqual(self.action("accept", request).status_code, 404)
+            request.refresh_from_db()
+            self.assertFalse(request.accepted)
+            block.delete()
+
+    def test_block_actions_require_login_post_and_csrf_and_reject_invalid_targets(self):
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(self.alice)
+        for action in ("block", "unblock"):
+            url = reverse(f"friends:{action}", args=[self.bob.pk])
+            self.assertEqual(self.client.get(url).status_code, 405)
+            self.assertEqual(csrf_client.post(url).status_code, 403)
+            for invalid_id in (self.alice.pk, 999):
+                self.assertEqual(self.client.post(reverse(f"friends:{action}", args=[invalid_id])).status_code, 404)
+            self.assertEqual(Client().post(url).status_code, 302)
+
+    def test_database_rejects_duplicate_and_self_blocks(self):
+        Block.objects.create(blocker=self.alice, blocked=self.bob)
+        for blocked in (self.bob, self.alice):
+            with self.assertRaises(IntegrityError), transaction.atomic():
+                Block.objects.create(blocker=self.alice, blocked=blocked)
+
 
 class FriendActivityTests(TestCase):
     @classmethod
@@ -328,3 +390,13 @@ class FriendRequestLimitTests(TestCase):
         response = self.client.post(reverse("friends:send"), {"username": "bob"})
         self.assertEqual(response.status_code, 429)
         self.assertFalse(Friendship.objects.exists())
+
+    def test_block_and_unblock_share_the_limit(self, _time):
+        """Both name the player behind an id, so walking ids is limited the same way"""
+        alice = get_user_model().objects.create_user(username="alice", email="alice@example.com")
+        bob = get_user_model().objects.create_user(username="bob", email="bob@example.com")
+        self.client.force_login(alice)
+        for _ in range(FRIEND_REQUESTS_PER_MINUTE):
+            self.client.post(reverse("friends:unblock", args=[bob.pk]))
+        self.assertEqual(self.client.post(reverse("friends:block", args=[bob.pk])).status_code, 429)
+        self.assertFalse(Block.objects.exists())
