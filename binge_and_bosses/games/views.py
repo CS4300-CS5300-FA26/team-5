@@ -15,7 +15,7 @@ from .describe import search_by_description
 from .catalog import find_game, get_or_import
 from .limits import over_limit, too_many_requests
 from .forms import ReviewForm
-from .recommend import recommend_games
+from .recommend import PAGE_SIZE, recommend_games, recommendation_count
 # Create your views here.
 
 
@@ -137,11 +137,12 @@ RATE_LIMITS = {"search": 30, "describe": 10, "details": 60, "recommend": 10}
 def recommendations(request):
     if over_limit(request, "recommend", RATE_LIMITS["recommend"]):
         return too_many_requests(request)
-    needed, picks = recommend_games(request.user)
+    count = recommendation_count(request.GET.get("count", ""))
+    needed, picks, more = recommend_games(request.user, count)
     return render(
         request,
         "games/recommendations.html",
-        {"needed": needed, "picks": picks, "error": picks is None},
+        {"needed": needed, "picks": picks, "error": picks is None, "next_count": count + PAGE_SIZE if more else None},
     )
 
 

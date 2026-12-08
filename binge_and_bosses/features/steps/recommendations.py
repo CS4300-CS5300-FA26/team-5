@@ -59,7 +59,7 @@ def open_recommendations(context):
     context.response = context.test.client.get(reverse("recommendations"))
 
 
-@then("I see up to 5 picks, each with a written reason")
+@then("I see up to 10 picks, each with a written reason")
 @then("that title is dropped before I see it")
 def see_picks(context):
     context.test.assertEqual(context.response.status_code, 200)

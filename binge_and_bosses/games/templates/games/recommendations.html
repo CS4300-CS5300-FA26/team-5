@@ -4,7 +4,7 @@
     {% include "games/_landing_head.html" %}
 {% endblock %}
 {% block content %}
-<div class="landing search">
+<div class="landing search recommendations">
     <header class="search-top">
         <h1>Recommendations</h1>
     </header>
@@ -16,24 +16,17 @@
     {% elif picks %}
         <ul class="search-results">
             {% for game in picks %}
-                <li>
-                    <article>
-                        {% if game.cover %}
-                            <img class="cover" src="{{ game.cover }}" alt="" loading="lazy">
-                        {% else %}
-                            <span class="cover" style="--h: {% widthratio game.id 1 47 %}" aria-hidden="true"></span>
-                        {% endif %}
-                        <div class="search-info">
-                            <div class="search-tags">
-                                <span class="pill search-year">{{ game.released|slice:":4"|default:"Year unknown" }}</span>
-                            </div>
-                            <h2><a href="{% url 'game_details' game.id %}">{{ game.name }}</a></h2>
-                            <p class="home-muted">{{ game.reason }}</p>
-                        </div>
-                    </article>
+                <li id="pick-{{ forloop.counter }}">
+                    {% url 'game_details' game.id as details_url %}
+                    {% include "games/_search_card.html" with game=game details_url=details_url reason=game.reason only %}
                 </li>
             {% endfor %}
         </ul>
+        {% if next_count %}
+            <div class="search-pages">
+                <a class="search-page-button" href="?count={{ next_count }}#pick-{{ picks|length|add:1 }}" data-ai-loading="recommendations">Load more results</a>
+            </div>
+        {% endif %}
         <p class="search-credit">Game data provided by <a href="https://www.igdb.com">IGDB</a>.</p>
     {% else %}
         <p class="home-panel home-muted">No recommendations found. Rate more games in <a href="{% url 'library' %}">your library</a> to get new picks.</p>

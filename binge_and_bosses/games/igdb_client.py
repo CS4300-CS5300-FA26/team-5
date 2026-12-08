@@ -83,13 +83,13 @@ def find_titles(picks):
     return None if matches is None else [game for _, game in matches]
 
 
-def find_title_matches(picks):
+def find_title_matches(picks, *, limit=10):
     """The same lookup as find_titles, with the original pick index beside each match."""
     if not picks:
         return []
     titles = [plain_title(title) for title, _ in picks]
     names = " | ".join(f'name ~ "{_escape(title)}"' for title in titles)
-    rows = _query(f"fields {FIELDS}; where ({names}) & {RELEASES}; sort total_rating_count desc; limit 100;")
+    rows = _query(f"fields {FIELDS}; where ({names}) & {RELEASES}; sort total_rating_count desc; limit {limit * 10};")
     if rows is None:
         return None
     matches = []
@@ -98,7 +98,7 @@ def find_title_matches(picks):
         game = next((g for g in same if g["released"] and g["released"][:4] == str(year)), same[0] if same else None)
         if game and game["id"] not in {g["id"] for _, g in matches}:
             matches.append((index, game))
-    return matches[:10]
+    return matches[:limit]
 
 
 def plain_title(title):
@@ -167,6 +167,16 @@ def _cache_set(key, value, timeout):
         cache.set(key, value, timeout)
     except RedisError:
         logger.warning("Redis write failed for %s; the result isn't cached", key, exc_info=True)
+
+
+def _cache_add(key, value, timeout):
+    """Publish a value once and return the winner if another request published first."""
+    try:
+        if not cache.add(key, value, timeout):
+            return cache.get(key, value)
+    except RedisError:
+        logger.warning("Redis write failed for %s; the result isn't cached", key, exc_info=True)
+    return value
 
 
 def _game(data):

@@ -7,7 +7,7 @@ Feature: AI recommendations
   Scenario: Enough ratings
     Given I have rated at least 3 games
     When I open Recommendations
-    Then I see up to 5 picks, each with a written reason
+    Then I see up to 10 picks, each with a written reason
 
   Scenario: Hallucinated title
     Given the AI suggests a title that is not in IGDB
