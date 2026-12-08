@@ -34,13 +34,15 @@ def page_html(context):
 @given('I am logged in as "{username}"')
 def logged_in(context, username):
     context.user = User.objects.create_user(username=username, email=f"{username}@testing.com", password=PASSWORD)
-    context.test.client.login(username=username, password=PASSWORD)
+    context.test.client.force_login(context.user)
 
 
 @when('I change my username to "{new_username}"')
 def change_username(context, new_username):
     context.response = context.test.client.post(
-        reverse("profiles:change_username"), {"username": new_username}, follow=True
+        reverse("profiles:change_username"),
+        {"username": new_username, "current_password": PASSWORD},
+        follow=True,
     )
 
 

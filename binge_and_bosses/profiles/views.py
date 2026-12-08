@@ -20,6 +20,8 @@ def change_username(request):
             form.save()
             messages.success(request, "Your username has been updated!")
             return redirect("profiles:change_username")
+        else:
+            request.user.refresh_from_db()
     else:
         form = UsernameChangeForm(instance=request.user)
 

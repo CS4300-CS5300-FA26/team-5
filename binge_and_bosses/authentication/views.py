@@ -1,6 +1,6 @@
 from django.shortcuts import render, redirect
 from django.contrib.auth import login
-from .forms import SignupForm
+from .forms import SignupForm, LoginForm
 
 
 # Create your views here.
@@ -17,6 +17,19 @@ def signup(request):
             user = form.save()
 
             # Login as user (preventing annoying retyping)
-            login(request, user)
+            login(request, user, backend="django.contrib.auth.backends.ModelBackend")
             return redirect("library")
     return render(request, "registration/signup.html", {"form": form})
+
+
+def axes_lockout(request, response, credentials, *args, **kwargs):
+    """
+    Display the styled login page when axes locks a user out
+    """
+    form = LoginForm(request=request, data=request.POST or None)
+
+    form.is_valid()
+
+    form.add_error(None, "Account Locked: too many login attempts. Please try again later")
+
+    return render(request, "registration/login.html", {"form": form, "next": request.POST.get("next", "")}, status=429)

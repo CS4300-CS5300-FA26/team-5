@@ -1,6 +1,7 @@
 from django.contrib.auth.forms import UserCreationForm, AuthenticationForm, PasswordResetForm, SetPasswordForm
 from .models import User
 from threading import Thread
+from django import forms
 
 
 class StyledForm:
@@ -22,6 +23,11 @@ class SignupForm(StyledForm, UserCreationForm):
     security stuff such as password checking and running Django's validators
     """
 
+    email = forms.EmailField(
+        required=True,
+        widget=forms.EmailInput(attrs={"class": "form-control"}),
+    )
+
     class Meta(UserCreationForm.Meta):
         model = User
 
@@ -30,20 +36,29 @@ class SignupForm(StyledForm, UserCreationForm):
 
     def _post_clean(self):
         super()._post_clean()
+
         duplicate = False
+
         for field in ("username", "email"):
             errors = self.errors.as_data().get(field, [])
+
             if any(error.code == "unique" for error in errors):
                 duplicate = True
-                del self.errors[field]
+                self.errors.pop(field)
+
                 for error in errors:
                     if error.code != "unique":
                         self.add_error(field, error)
         if duplicate:
             # Use one form-level error so its location cannot reveal the taken field.
-            self.add_error(
-                None, ("Unable to create an account with those details. Try logging in or resetting your password.")
-            )
+            self.add_error(None, ("Unable to create an account with the provided information"))
+
+    def clean_email(self):
+        email = self.cleaned_data["email"].strip()
+
+        if User.objects.filter(email__iexact=email).exists():
+            raise forms.ValidationError("Unable to create an account with the provided information", code="unique")
+        return email
 
 
 class LoginForm(StyledForm, AuthenticationForm):
