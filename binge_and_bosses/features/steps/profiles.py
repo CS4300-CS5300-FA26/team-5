@@ -41,7 +41,8 @@ def logged_in(context, username):
 def change_username(context, new_username):
     context.response = context.test.client.post(
         reverse("profiles:change_username"),
-        {"username": new_username, "current_password": PASSWORD}, follow=True,
+        {"username": new_username, "current_password": PASSWORD},
+        follow=True,
     )
 
 
