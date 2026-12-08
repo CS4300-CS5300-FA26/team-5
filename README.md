@@ -44,7 +44,7 @@ IGDB_CLIENT_SECRET=<CLIENT_SECRET_HERE>
 ```
 Django won't start without all three. IGDB uses Twitch accounts: turn on two-factor login on your Twitch account, register an app at [dev.twitch.tv/console/apps](https://dev.twitch.tv/console/apps) (OAuth Redirect URL `http://localhost`, client type Confidential), and copy its Client ID and a new Client Secret. See [IGDB's getting started guide](https://api-docs.igdb.com/#getting-started). For running tests only, `IGDB_CLIENT_ID=test-id` and `IGDB_CLIENT_SECRET=test-secret` are enough, but searches on the running site need real credentials.
 
-Search by description also needs an OpenAI API key (from [platform.openai.com/api-keys](https://platform.openai.com/api-keys)). It's optional: without one, Django still starts and search by title still works.
+Search by description also needs an OpenAI API key (from [platform.openai.com/api-keys](https://platform.openai.com/api-keys)).
 ```.env
 OPENAI_API_KEY=<OPENAI_API_KEY_HERE>
 ```
