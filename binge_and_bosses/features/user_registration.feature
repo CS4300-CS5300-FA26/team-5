@@ -13,7 +13,7 @@ Feature: User registration
     Given an account already exists for an email
     When I sign up with that email again
     Then no new account is created
-    And I see "Unable to create an account with those details. Try logging in or resetting your password."
+    And I see "Unable to create an account with the provided information"
     And the message does not reveal whether the email is registered
 
   Scenario Outline: Invalid email or weak password
