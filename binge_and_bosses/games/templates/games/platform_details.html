@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}{{ platform.name|default:"Platform details" }} | Binge and Bosses{% endblock %}
+{% block extra_head %}{% include "games/_landing_head.html" %}{% endblock %}
+{% block content %}
+<div class="landing home details-page">
+    <section class="home-panel">
+        {% if error %}
+            <h1>Platform details</h1>
+            <p class="alert alert-danger mb-0" role="alert">{{ error }}</p>
+        {% else %}
+            <header class="details-head d-flex flex-wrap align-items-center gap-3">
+                {% if platform.logo %}<img class="img-fluid" src="{{ platform.logo }}" alt="">{% endif %}
+                <h1>{{ platform.name|default:"Platform details" }}</h1>
+            </header>
+            {% if platform.summary %}<p class="details-summary mt-3">{{ platform.summary }}</p>{% endif %}
+            <dl class="details-facts">
+                {% if platform.abbreviation %}
+                    <div><dt class="hud">Abbreviation</dt><dd>{{ platform.abbreviation }}</dd></div>
+                {% endif %}
+                {% if platform.generation is not None %}
+                    <div><dt class="hud">Generation</dt><dd>{{ platform.generation }}</dd></div>
+                {% endif %}
+                {% if platform.family %}
+                    <div><dt class="hud">Platform family</dt><dd>{{ platform.family }}</dd></div>
+                {% endif %}
+                {% if platform.released %}
+                    <div>
+                        <dt class="hud">First released</dt>
+                        <dd><time datetime="{{ platform.released|date:'Y-m-d' }}">{{ platform.released|date:"M j, Y" }}</time></dd>
+                    </div>
+                {% endif %}
+            </dl>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

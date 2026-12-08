@@ -18,7 +18,7 @@ FAKE_GAMES = [
         "rating": 4.47,
         "cover": "",
         "genres": ["Shooter", "Adventure"],
-        "platforms": ["PC (Microsoft Windows)"],
+        "platforms": [{"id": 6, "name": "PC (Microsoft Windows)"}],
     },
     {
         "id": 1561,
@@ -28,7 +28,7 @@ FAKE_GAMES = [
         "rating": 4.2,
         "cover": "https://images.igdb.com/igdb/image/upload/t_cover_big/pokemon-red.jpg",
         "genres": ["Role-playing (RPG)", "Turn-based strategy (TBS)"],
-        "platforms": ["Game Boy"],
+        "platforms": [{"id": 33, "name": "Game Boy"}],
     },
     {
         "id": 1511,
@@ -38,7 +38,7 @@ FAKE_GAMES = [
         "rating": 4.2,
         "cover": "https://images.igdb.com/igdb/image/upload/t_cover_big/pokemon-blue.jpg",
         "genres": ["Role-playing (RPG)", "Turn-based strategy (TBS)"],
-        "platforms": ["Game Boy"],
+        "platforms": [{"id": 33, "name": "Game Boy"}],
     },
 ]
 

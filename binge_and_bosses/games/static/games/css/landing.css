@@ -1027,6 +1027,17 @@
 
 .search-platform.more { color: var(--muted); }
 
+/* Keep platform links above the stretched title link. */
+a.search-platform {
+    position: relative;
+    z-index: 1;
+    color: var(--accent);
+    text-decoration: underline;
+}
+
+a.search-platform:hover,
+a.search-platform:focus-visible { border-color: var(--accent); }
+
 .search-results h2 a {
     color: var(--ink);
     text-decoration: none;

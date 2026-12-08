@@ -95,7 +95,11 @@
                                         <dt class="hud">Platforms</dt>
                                         <dd>
                                             {% for platform in game.platforms|slice:":3" %}
-                                                <span class="search-platform">{{ platform }}</span>
+                                                {% if platform.id %}
+                                                    <a class="search-platform" href="{% url 'platform_details' platform.id %}">{{ platform.name }}</a>
+                                                {% else %}
+                                                    <span class="search-platform">{{ platform }}</span>
+                                                {% endif %}
                                             {% empty %}
                                                 Unknown
                                             {% endfor %}

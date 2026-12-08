@@ -25,7 +25,7 @@ def find_game(igdb_id):
         game_release=date.fromisoformat(data["released"]) if data["released"] else None,
         game_image=data["cover"],
         game_genre=", ".join(data["genres"]),
-        game_platforms=", ".join(data["platforms"]),
+        game_platforms=", ".join(platform["name"] for platform in data["platforms"]),
     )
 
 

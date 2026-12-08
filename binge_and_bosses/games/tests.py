@@ -273,6 +273,7 @@ class IgdbClientTests(TestCase):
         self.post = patcher.start()
         self.addCleanup(patcher.stop)
         self.games = [self.HOLLOW_KNIGHT]
+        self.platforms = [{"id": 130, "name": "Nintendo Switch"}]
         self.api_status = 200
         self.tokens_issued = 0
 
@@ -284,7 +285,7 @@ class IgdbClientTests(TestCase):
             response.json.return_value = {"access_token": f"token-{self.tokens_issued}", "expires_in": 5000000}
         else:
             response.status_code = self.api_status
-            response.json.return_value = self.games
+            response.json.return_value = self.platforms if url == "https://api.igdb.com/v4/platforms" else self.games
             if self.api_status == HTTPStatus.UNAUTHORIZED:
                 self.api_status = 200  # the next try, with a new token, works
         response.raise_for_status.side_effect = (
@@ -309,7 +310,7 @@ class IgdbClientTests(TestCase):
                     "rating": 4.62,
                     "cover": "https://images.igdb.com/igdb/image/upload/t_cover_big/cobfzp.jpg",
                     "genres": ["Platform", "Adventure"],
-                    "platforms": ["PC (Microsoft Windows)", "Nintendo Switch"],
+                    "platforms": [{"id": 6, "name": "PC (Microsoft Windows)"}, {"id": 130, "name": "Nintendo Switch"}],
                     "kind": None,
                 }
             ],
@@ -328,6 +329,7 @@ class IgdbClientTests(TestCase):
 
         call = self.api_calls()[0]
         self.assertIn('search "hollow knight";', call.kwargs["data"])
+        self.assertIn("platforms.id", call.kwargs["data"])
         self.assertIn("version_parent = null", call.kwargs["data"])
         self.assertEqual(call.kwargs["headers"]["Client-ID"], settings.IGDB_CLIENT_ID)
         self.assertEqual(call.kwargs["headers"]["Authorization"], "Bearer token-1")
@@ -481,6 +483,70 @@ class IgdbClientTests(TestCase):
         self.assertEqual(self.tokens_issued, 1)
         self.assertTrue(any("igdb_access_token" in line for line in logs.output))
 
+    def test_platform_page_shows_igdb_details_and_reuses_them(self):
+        self.platforms[0].update(
+            abbreviation="Switch",
+            generation=8,
+            platform_family={"name": "Nintendo"},
+            platform_logo={"image_id": "switch-logo"},
+            summary="A hybrid game console.",
+            versions=[
+                {"platform_version_release_dates": [{"date": 1568937600}]},
+                {"platform_version_release_dates": [{}, {"date": 1488499200}]},
+            ],
+        )
+        response = self.client.get("/platforms/130/")
+
+        self.assertContains(response, "<h1>Nintendo Switch</h1>", html=True)
+        self.assertContains(response, "A hybrid game console.")
+        page = BeautifulSoup(response.content, "html.parser").main
+        self.assertEqual(
+            [fact.get_text(strip=True) for fact in page.select("dd")], ["Switch", "8", "Nintendo", "Mar 3, 2017"]
+        )
+        self.assertEqual(page.time["datetime"], "2017-03-03")
+        self.assertEqual(page.img["src"], "https://images.igdb.com/igdb/image/upload/t_logo_med/switch-logo.jpg")
+        call = self.post.call_args
+        self.assertEqual(call.args[0], "https://api.igdb.com/v4/platforms")
+        self.assertIn("where id = 130;", call.kwargs["data"])
+        self.assertIn("versions.platform_version_release_dates.date", call.kwargs["data"])
+
+        self.post.reset_mock()
+        self.assertContains(self.client.get("/platforms/130/"), "A hybrid game console.")
+        self.post.assert_not_called()
+
+    def test_platform_page_omits_missing_fields(self):
+        response = self.client.get("/platforms/130/")
+
+        self.assertContains(response, "<h1>Nintendo Switch</h1>", html=True)
+        page = BeautifulSoup(response.content, "html.parser").main
+        self.assertEqual(page.select("dt, img, time"), [])
+
+    def test_unknown_platform_returns_a_cached_404(self):
+        self.platforms = []
+        self.assertContains(self.client.get("/platforms/999/"), "Platform not found", status_code=404)
+
+        self.post.reset_mock()
+        self.assertEqual(self.client.get("/platforms/999/").status_code, 404)
+        self.post.assert_not_called()
+
+    def test_platform_page_can_recover_from_an_igdb_outage(self):
+        self.api_status = 500
+        response = self.client.get("/platforms/130/")
+        self.assertContains(response, "Could not load platform details. Try again.", status_code=503)
+
+        self.api_status = 200
+        self.assertContains(self.client.get("/platforms/130/"), "Nintendo Switch")
+
+    @override_settings(RATE_LIMIT_ENABLED=True)
+    @patch.dict("games.views.RATE_LIMITS", details=1)
+    def test_game_and_platform_pages_share_the_same_rate_limit(self):
+        with patch("games.limits.time.time", return_value=120.0):
+            self.assertEqual(self.client.get("/14593/").status_code, 200)
+
+            self.post.reset_mock()
+            self.assertEqual(self.client.get("/platforms/130/").status_code, 429)
+        self.post.assert_not_called()
+
 
 class GameSearchandDetailsViewTests(TestCase):
     @patch("games.views.search_game")
@@ -551,7 +617,7 @@ class GameSearchandDetailsViewTests(TestCase):
             "cover": "",
             "released": "2011-11-18",
             "genres": ["Action", "Adventure"],
-            "platforms": ["PC (Microsoft Windows)"],
+            "platforms": [{"id": 6, "name": "PC (Microsoft Windows)"}],
         }
 
         response = self.client.get("/1/")
@@ -692,7 +758,7 @@ class SearchPageTests(TestCase):
                 "kind": "Remaster",
                 "summary": "Help Madeline survive her inner demons.",
                 "genres": ["Platform", "Indie"],
-                "platforms": ["PC (Microsoft Windows)", "Nintendo Switch"],
+                "platforms": [{"id": 6, "name": "PC (Microsoft Windows)"}, {"id": 130, "name": "Nintendo Switch"}],
             }
         ]
 
@@ -722,7 +788,7 @@ class SearchPageTests(TestCase):
             for part in [".search-tags", ".search-score", ".search-summary", ".search-facts"]:
                 self.assertIsNotNone(card.select_one(part), part)
 
-    def test_platforms_are_tags_and_long_lists_are_shortened(self, mock_search):
+    def test_platforms_are_links_and_long_lists_are_shortened(self, mock_search):
         mock_search.return_value = [
             {
                 "id": 1,
@@ -733,15 +799,21 @@ class SearchPageTests(TestCase):
                 "kind": "Main game",
                 "summary": "",
                 "genres": [],
-                "platforms": ["PC", "Switch", "PS4", "Xbox One", "Stadia"],
+                "platforms": [
+                    {"id": 6, "name": "PC"},
+                    {"id": 130, "name": "Switch"},
+                    {"id": 48, "name": "PS4"},
+                    {"id": 49, "name": "Xbox One"},
+                    {"id": 170, "name": "Stadia"},
+                ],
             }
         ]
 
         card = self.cards(self.page())["Celeste"]
 
-        self.assertEqual(
-            [tag.get_text(strip=True) for tag in card.select(".search-platform")], ["PC", "Switch", "PS4", "+2 more"]
-        )
+        links = [(tag.get_text(strip=True), tag["href"]) for tag in card.select("a.search-platform")]
+        self.assertEqual(links, [("PC", "/platforms/6/"), ("Switch", "/platforms/130/"), ("PS4", "/platforms/48/")])
+        self.assertEqual(card.select_one("span.search-platform.more").get_text(strip=True), "+2 more")
         self.assertEqual(card.select_one(".search-kind").get_text(strip=True), "Main game")
 
     def test_details_survive_an_igdb_outage_with_a_short_summary(self, mock_search):
@@ -757,18 +829,27 @@ class SearchPageTests(TestCase):
                 "kind": None,
                 "summary": "Climb. " * 200,
                 "genres": ["Platform"],
-                "platforms": ["Nintendo Switch"],
+                "platforms": [{"id": 130, "name": "Nintendo Switch"}],
             }
         ]
         self.page()
         mock_search.return_value = None
 
-        text = self.cards(self.page())["Celeste"].get_text(" ", strip=True)
+        card = self.cards(self.page())["Celeste"]
+        text = card.get_text(" ", strip=True)
 
         self.assertIn("Platform", text)
         self.assertIn("Nintendo Switch", text)
+        self.assertEqual(card.select_one("a.search-platform")["href"], "/platforms/130/")
         self.assertIn("4.5", text)
         self.assertLess(len(self.client.session["last_search"]["games"][0]["summary"]), 300)
+
+        # Older sessions saved platform names without ids.
+        session = self.client.session
+        session["last_search"]["games"][0]["platforms"] = ["Nintendo Switch"]
+        session.save()
+        card = self.cards(self.page())["Celeste"]
+        self.assertEqual(card.select_one("span.search-platform").get_text(strip=True), "Nintendo Switch")
 
     def test_games_already_in_my_library_are_marked(self, mock_search):
         mock_search.return_value = self.RESULTS
@@ -1051,7 +1132,7 @@ class CatalogGetOrImportTests(TestCase):
             "released": "2020-09-17",
             "cover": "https://example.com/hades.jpg",
             "genres": ["Action", "Indie"],
-            "platforms": ["PC (Microsoft Windows)"],
+            "platforms": [{"id": 6, "name": "PC (Microsoft Windows)"}],
         }
 
         game = get_or_import(100)
@@ -1232,7 +1313,7 @@ class DetailsPageTests(TestCase):
         "rating": 4.5,
         "cover": "https://images.example.com/portal.jpg",
         "genres": ["Puzzle", "Shooter"],
-        "platforms": ["PC (Microsoft Windows)", "Xbox 360"],
+        "platforms": [{"id": 6, "name": "PC (Microsoft Windows)"}, {"id": 12, "name": "Xbox 360"}],
     }
 
     def setUp(self):

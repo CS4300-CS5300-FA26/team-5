@@ -1,8 +1,7 @@
 """
-Game data from IGDB (igdb.com). Twitch issues the access token: we cache it until shortly
-before it expires, and get a new one if IGDB rejects it. Both functions return games in our
-own shape (see _game), or None when IGDB or Twitch can't be reached. If Redis is down, they
-skip the cache and call IGDB directly.
+Game and platform data from IGDB (igdb.com). Twitch issues the access token: we cache it until
+shortly before it expires, and get a new one if IGDB rejects it. If Redis is down, we skip the
+cache and call IGDB directly.
 """
 
 import hashlib
@@ -19,11 +18,20 @@ logger = logging.getLogger(__name__)
 
 TOKEN_URL = "https://id.twitch.tv/oauth2/token"
 API_URL = "https://api.igdb.com/v4/games"
+PLATFORMS_URL = "https://api.igdb.com/v4/platforms"
 COVER_URL = "https://images.igdb.com/igdb/image/upload/t_cover_big/{}.jpg"
+LOGO_URL = "https://images.igdb.com/igdb/image/upload/t_logo_med/{}.jpg"
 TOKEN_CACHE_KEY = "igdb_access_token"
 SEARCH_LIMIT = 500  # the most IGDB returns for one query
 NOT_CACHED = object()  # tells a cache miss apart from a cached None
-FIELDS = "name,summary,first_release_date,total_rating,cover.image_id,genres.name,platforms.name,game_type"
+# Game cache keys use v2 because older entries store platform names without ids.
+FIELDS = (
+    "name,summary,first_release_date,total_rating,cover.image_id,genres.name,platforms.id,platforms.name,game_type"
+)
+PLATFORM_FIELDS = (
+    "name,abbreviation,generation,platform_family.name,summary,platform_logo.image_id,"
+    "versions.platform_version_release_dates.date"
+)
 # Main games, standalone expansions, remakes, remasters, expanded games and ports.
 # Leaves out mods, DLC, bundles and alternate editions (version_parent), which crowd out the real game.
 RELEASES = "game_type = (0,4,8,9,10,11) & version_parent = null"
@@ -58,13 +66,13 @@ def search_cache_key(game_name):
     The hash keeps the key short and free of spaces, whatever the user typed. "All": older entries
     under SearchGame_ held only the top 5."""
     normalized = game_name.strip().lower()
-    return f"SearchGameAll_{hashlib.sha256(normalized.encode()).hexdigest()}"
+    return f"SearchGameAll_v2_{hashlib.sha256(normalized.encode()).hexdigest()}"
 
 
 def get_game_details(game_id):
     """One game by its IGDB id, or None if there's no such game or IGDB can't be reached.
     A game IGDB doesn't know is cached as None too, so a bad id calls IGDB once an hour at most."""
-    cache_key = f"GameDetails_{int(game_id)}"
+    cache_key = f"GameDetails_v2_{int(game_id)}"
     game = _cache_get(cache_key, NOT_CACHED)
     if game is NOT_CACHED:
         games = _query(f"fields {FIELDS}; where id = {int(game_id)};")
@@ -73,6 +81,45 @@ def get_game_details(game_id):
         game = _game(games[0]) if games else None
         _cache_set(cache_key, game, 3600)
     return game
+
+
+class IgdbUnavailable(Exception):
+    pass
+
+
+def get_platform_details(platform_id):
+    """One platform by IGDB id, or None if unknown. Raise IgdbUnavailable if the lookup fails."""
+    cache_key = f"PlatformDetails_{int(platform_id)}"
+    platform = _cache_get(cache_key, NOT_CACHED)
+    if platform is NOT_CACHED:
+        rows = _query(f"fields {PLATFORM_FIELDS}; where id = {int(platform_id)};", url=PLATFORMS_URL)
+        if rows is None:
+            raise IgdbUnavailable
+        platform = _platform(rows[0]) if rows else None
+        _cache_set(cache_key, platform, 86400)
+    return platform
+
+
+def _platform(data):
+    earliest = min(
+        (
+            release["date"]
+            for version in data.get("versions", [])
+            for release in version.get("platform_version_release_dates", [])
+            if release.get("date") is not None
+        ),
+        default=None,
+    )
+    image_id = (data.get("platform_logo") or {}).get("image_id")
+    return {
+        "name": data.get("name"),
+        "abbreviation": data.get("abbreviation"),
+        "generation": data.get("generation"),
+        "family": (data.get("platform_family") or {}).get("name"),
+        "summary": data.get("summary"),
+        "logo": LOGO_URL.format(image_id) if image_id else "",
+        "released": datetime.fromtimestamp(earliest, timezone.utc).date() if earliest is not None else None,
+    }
 
 
 def find_titles(picks):
@@ -105,20 +152,20 @@ def _escape(text):
     return text.replace("\\", "\\\\").replace('"', '\\"')
 
 
-def _query(body):
+def _query(body, *, url=API_URL):
     try:
-        response = _post(body, _token())
+        response = _post(url, body, _token())
         if response.status_code == HTTPStatus.UNAUTHORIZED:  # the token was revoked or expired early
-            response = _post(body, _token(refresh=True))
+            response = _post(url, body, _token(refresh=True))
         response.raise_for_status()
         return response.json()
     except requests.exceptions.RequestException:
         return None
 
 
-def _post(body, token):
+def _post(url, body, token):
     return requests.post(
-        API_URL,
+        url,
         data=body,
         timeout=10,
         headers={
@@ -175,6 +222,6 @@ def _game(data):
         "rating": round(rating / 20, 2) if rating is not None else None,  # IGDB rates 0-100; we use 0-5
         "cover": COVER_URL.format(cover["image_id"]) if cover else "",
         "genres": [genre["name"] for genre in data.get("genres", [])],
-        "platforms": [platform["name"] for platform in data.get("platforms", [])],
+        "platforms": [{"id": p["id"], "name": p["name"]} for p in data.get("platforms", [])],
         "kind": KINDS.get(data.get("game_type")),
     }

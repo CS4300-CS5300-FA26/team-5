@@ -105,7 +105,7 @@ def game_details(context):
         )
     )
     context.test.assertContains(context.response, context.game["summary"])
-    for name in context.game["genres"] + context.game["platforms"]:
+    for name in context.game["genres"] + [platform["name"] for platform in context.game["platforms"]]:
         context.test.assertContains(context.response, name)
 
 
@@ -153,7 +153,7 @@ def result_details(context):
             ", ".join(game["genres"]),
             f"{game['rating']:.1f}",
             game["summary"],
-            ", ".join(game["platforms"]),
+            *[platform["name"] for platform in game["platforms"]],
         ]:
             context.test.assertIn(expected, cards[game["name"]])
 
