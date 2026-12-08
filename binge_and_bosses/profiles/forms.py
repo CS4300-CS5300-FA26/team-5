@@ -2,7 +2,6 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import PasswordChangeForm
 from .models import Profile
-from django.contrib.auth.validators import ASCIIUsernameValidator
 from django.core.files.uploadedfile import UploadedFile
 from .custom_validators import clean_avatar_upload
 
@@ -13,9 +12,6 @@ class UsernameChangeForm(forms.ModelForm):
     current_password = forms.CharField(
         label="Current Password",
         widget=forms.PasswordInput(attrs={"class": "form-control"}),
-    )
-    username = forms.CharField(
-        validators=[ASCIIUsernameValidator()],
     )
 
     class Meta:

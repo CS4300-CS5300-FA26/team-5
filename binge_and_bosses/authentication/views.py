@@ -1,14 +1,21 @@
 from django.shortcuts import render, redirect
 from django.contrib.auth import login
+from games.limits import over_limit, too_many_requests
+
 from .forms import SignupForm, LoginForm
+
+# Signup attempts a visitor can make a minute. Each one says whether a username is taken.
+SIGNUPS_PER_MINUTE = 10
 
 
 # Create your views here.
 def signup(request):
     # Source: https://www.pythontutorial.net/django-tutorial/django-registration/
-    if request.method == "GET":
+    if request.method != "POST":
         form = SignupForm()
     else:
+        if over_limit(request, "signup", SIGNUPS_PER_MINUTE):
+            return too_many_requests(request)
         form = SignupForm(request.POST)
         """
         If the form is valid, save the user in database + hash user password

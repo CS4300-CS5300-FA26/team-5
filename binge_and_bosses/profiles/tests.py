@@ -255,8 +255,6 @@ class ChangeUsernameTests(TestCase):
         """
         Test that usernames containing non-ASCII characters are rejected
         """
-        print("RAN")
-
         self.login()
 
         response = self.post_username("él")
@@ -264,6 +262,19 @@ class ChangeUsernameTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.context["form"].errors["username"])
 
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.username, "dennis")
+
+    def test_reserved_username_is_rejected(self):
+        """
+        Names like "admin" would let a player pass as the site's staff
+        """
+        self.login()
+
+        response = self.post_username("Admin")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["form"].errors["username"])
         self.user.refresh_from_db()
         self.assertEqual(self.user.username, "dennis")
 
