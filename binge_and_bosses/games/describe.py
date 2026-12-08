@@ -53,7 +53,7 @@ def search_by_description(text):
     """(games, labels) for a description: up to 10 games in igdb_client's shape, plus short tags for what the
     search looked for. None when the model or IGDB fails, or no OpenAI key is set."""
     text = text.strip()[:MAX_LENGTH]
-    cache_key = "Describe_" + hashlib.sha256(text.casefold().encode()).hexdigest()
+    cache_key = "Describe_v2_" + hashlib.sha256(text.casefold().encode()).hexdigest()
     found = igdb_client._cache_get(cache_key)
     if found is None:
         found = _search(text)

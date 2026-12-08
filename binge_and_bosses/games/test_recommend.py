@@ -6,6 +6,7 @@ from bs4 import BeautifulSoup
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import TestCase, override_settings
+from django.urls import reverse
 from openai import APIConnectionError
 
 from .models import Catalog, Game
@@ -71,7 +72,7 @@ class RecommendationTests(TestCase):
                 "game_type": 0,
                 "total_rating": 80,
                 "genres": [{"name": "Adventure"}],
-                "platforms": [{"name": "PC"}],
+                "platforms": [{"id": 6, "name": "PC"}],
             }
             for i in range(first, last + 1)
         ]
@@ -95,7 +96,10 @@ class RecommendationTests(TestCase):
             self.assertIn("An open world.", card.get_text())
             self.assertIn("Main game", card.get_text())
             self.assertIn("Adventure", card.get_text())
-            self.assertIn("PC", card.get_text())
+            platform = card.select_one("a.search-platform")
+            self.assertIsNotNone(platform)
+            self.assertEqual(platform.get_text(strip=True), "PC")
+            self.assertEqual(platform["href"], reverse("platform_details", args=[6]))
             self.assertIn("4.0", card.get_text())
             self.assertFalse(card.select_one(".status-in-library"))
             self.assertEqual(card.h2.a["href"], f"/{i + 100}/")

@@ -24,7 +24,7 @@ CELESTE = {
     "cover": "",
     "released": "2018-01-25",
     "genres": ["Platform"],
-    "platforms": ["Nintendo Switch"],
+    "platforms": [{"id": 130, "name": "Nintendo Switch"}],
 }
 
 

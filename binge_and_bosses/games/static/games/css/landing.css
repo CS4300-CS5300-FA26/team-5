@@ -1009,7 +1009,7 @@
     border-top: 1px solid var(--line);
 }
 
-.search-facts div {
+.search-facts > div {
     display: grid;
     grid-template-columns: 5.5rem minmax(0, 1fr);
     align-items: baseline;
@@ -1019,11 +1019,15 @@
 .search-facts dt { color: var(--muted); }
 
 .search-facts dd {
+    min-width: 0;
+    margin: 0;
+    color: var(--ink);
+}
+
+.search-platform-list {
     display: flex;
     flex-wrap: wrap;
     gap: 0.25rem;
-    margin: 0;
-    color: var(--ink);
 }
 
 .search-platform {
@@ -1035,12 +1039,35 @@
     overflow-wrap: anywhere;   /* long names like "PC (Microsoft Windows)" wrap inside narrow cards */
 }
 
-.search-platform.more { color: var(--muted); }
+.search-platform-more[open] { flex-basis: 100%; }
+.search-platform-more .search-platform-list { margin-top: 0.25rem; }
+
+summary.search-platform {
+    display: block;
+    width: fit-content;
+    cursor: pointer;
+}
+
+summary.search-platform::-webkit-details-marker { display: none; }
+
+/* Keep platform links and the disclosure above the stretched title link. */
+a.search-platform,
+summary.search-platform {
+    position: relative;
+    z-index: 1;
+    color: var(--accent);
+    text-decoration: underline;
+}
+
+:is(a, summary).search-platform:hover,
+:is(a, summary).search-platform:focus-visible { border-color: var(--accent); }
 
 .search-results h2 a {
     color: var(--ink);
     text-decoration: none;
 }
+
+.search-results h2 a::after { z-index: 0; }
 
 .search-empty {
     display: grid;
@@ -1164,6 +1191,20 @@
 }
 
 .details-facts dd { margin: 0; }
+
+.platform-logo {
+    width: auto;
+    max-width: min(6rem, 100%);
+    max-height: 4rem;
+    object-fit: contain;
+}
+
+@media (min-width: 768px) {
+    .platform-overview .details-facts {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: 1.5rem;
+    }
+}
 
 /* Your save file: status, rating, review */
 .details-save h2 { font-size: 1.125rem; }
@@ -1341,7 +1382,7 @@
 
     /* Two narrow result columns on tablets: a smaller cover, and fact labels above their values */
     .search-results article { grid-template-columns: 6.5rem minmax(0, 1fr); }
-    .search-facts div { grid-template-columns: minmax(0, 1fr); gap: 0.25rem; }
+    .search-facts > div { grid-template-columns: minmax(0, 1fr); gap: 0.25rem; }
 }
 
 @media (max-width: 767.98px) {
@@ -1365,7 +1406,7 @@
 
     .details-cover { grid-area: cover; }
     .details-save { grid-area: save; }
-    .details-head { grid-area: head; align-self: center; }
+    .details .details-head { grid-area: head; align-self: center; }
     .details-about { grid-area: about; }
     .details-reviews { grid-area: reviews; }
 }

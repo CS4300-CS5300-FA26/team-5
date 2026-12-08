@@ -76,7 +76,7 @@ def recommend_games(user, count):
     )
     prompt = {"rated": rated, "backlog": backlog}
     digest = hashlib.sha256(json.dumps(prompt).encode()).hexdigest()
-    key = f"RecommendV2_{user.pk}_{digest}"
+    key = f"RecommendV3_{user.pk}_{digest}"  # Cached picks now include platform ids.
     picks, more = _load_picks(key, prompt, count, _owned_games(library))
     return 0, picks, more
 

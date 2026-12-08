@@ -10,7 +10,7 @@ from django.urls import reverse
 from django.utils.text import Truncator
 from django.views.decorators.http import require_POST
 from .models import Catalog, Game
-from .igdb_client import search_game
+from .igdb_client import IgdbUnavailable, get_platform_details, get_popular_platform_games, search_game
 from .describe import search_by_description
 from .catalog import find_game, get_or_import
 from .limits import over_limit, too_many_requests
@@ -218,6 +218,27 @@ def game_search(request):
             "error": error,
             "owned": owned,
         },
+    )
+
+
+def platform_details(request, platform_id):
+    if over_limit(request, "details", RATE_LIMITS["details"]):
+        return too_many_requests(request)
+    try:
+        platform = get_platform_details(platform_id)
+    except IgdbUnavailable:
+        return render(
+            request,
+            "games/platform_details.html",
+            {"error": "Could not load platform details. Try again."},
+            status=503,
+        )
+    if platform is None:
+        return render(request, "games/platform_details.html", {"error": "Platform not found"}, status=404)
+    return render(
+        request,
+        "games/platform_details.html",
+        {"platform": platform, "popular_games": get_popular_platform_games(platform_id)},
     )
 
 

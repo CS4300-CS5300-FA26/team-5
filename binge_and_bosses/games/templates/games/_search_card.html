@@ -27,16 +27,7 @@
             </div>
             <div>
                 <dt class="hud">Platforms</dt>
-                <dd>
-                    {% for platform in game.platforms|slice:":3" %}
-                        <span class="search-platform">{{ platform }}</span>
-                    {% empty %}
-                        Unknown
-                    {% endfor %}
-                    {% if game.platforms|length > 3 %}
-                        <span class="search-platform more">+{{ game.platforms|length|add:"-3" }} more</span>
-                    {% endif %}
-                </dd>
+                <dd>{% include "games/_platform_tags.html" with platforms=game.platforms only %}</dd>
             </div>
         </dl>
     </div>

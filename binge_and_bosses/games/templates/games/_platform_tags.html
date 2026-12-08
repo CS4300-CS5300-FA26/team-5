@@ -1,0 +1,25 @@
+<div class="search-platform-list">
+    {% for platform in platforms|slice:":3" %}
+        {% if platform.id %}
+            <a class="search-platform" href="{% url 'platform_details' platform.id %}">{{ platform.name }}</a>
+        {% else %}
+            <span class="search-platform">{% firstof platform.name platform %}</span>
+        {% endif %}
+    {% empty %}
+        Unknown
+    {% endfor %}
+    {% if platforms|length > 3 %}
+        <details class="search-platform-more">
+            <summary class="search-platform">+{{ platforms|length|add:"-3" }} more</summary>
+            <span class="search-platform-list">
+                {% for platform in platforms|slice:"3:" %}
+                    {% if platform.id %}
+                        <a class="search-platform" href="{% url 'platform_details' platform.id %}">{{ platform.name }}</a>
+                    {% else %}
+                        <span class="search-platform">{% firstof platform.name platform %}</span>
+                    {% endif %}
+                {% endfor %}
+            </span>
+        </details>
+    {% endif %}
+</div>
