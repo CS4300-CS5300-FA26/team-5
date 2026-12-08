@@ -10,7 +10,6 @@ dependencies = [
     "django>=6.1.2",
     "django-axes>=9.1.0",
     "django-cloudinary-storage>=0.3.0",
-    "djangorestframework>=3.18.3",
     "gunicorn>=26.2.0",
     "openai>=3.57.0",
     "pillow>=13.0.0",
