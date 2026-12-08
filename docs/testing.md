@@ -52,12 +52,12 @@ uv run --locked coverage report -m --fail-under=80
 
 IGDB client unit tests override the cache with Django's local-memory backend, so tests do not require Docker or clear the running app's Redis cache.
 
-Rate limits are off in tests (`RATE_LIMIT_ENABLED` defaults to off with `DEBUG=True`). Tests for a limit turn it on with `@override_settings(CACHES=LOCAL_CACHE, RATE_LIMIT_ENABLED=True)` and patch `games.limits.time.time`, so every request lands in the same one-minute window. Use the Redis and Django connection checks in the README to verify the real container separately.
+Rate limits are off in tests (`RATE_LIMIT_ENABLED` defaults to off with `DEBUG=True`). Tests for a limit turn it on with `@override_settings(CACHES=LOCAL_CACHE, RATE_LIMIT_ENABLED=True)` and switch to a local-memory cache. Most also pin `games.limits.time.time` so the counts don't cross a minute boundary; the reset test moves it forward a minute on purpose. Use the Redis and Django connection checks in the README to verify the real container separately.
 
 `games/test_cache_settings.py` loads settings with fake environment values, without reading `.env` or contacting Redis. It covers required production URLs, the local debug fallback, TLS verification by default, the explicit Heroku self-signed certificate option, and keeping TLS options off non-TLS connections.
 
 ## Tests that use IGDB
-Tests must use fake IGDB responses and never call the real API. `games/tests.py` patches `games.igdb_client.requests.post` for client tests (both the Twitch token request and the IGDB query go through it), `games.views.search_game` for search view tests and `games.catalog.get_game_details` for game details. Behave scenarios tagged `@fake_igdb` get fake IGDB answers from `features/environment.py`; steps change them through `context.search_game` and `context.get_game_details`. The dummy `IGDB_CLIENT_ID` and `IGDB_CLIENT_SECRET` values satisfy settings; they aren't working credentials.
+Tests must use fake IGDB responses and never call the real API. `games/tests.py` patches `games.igdb_client.requests.post` for client tests (both the Twitch token request and the IGDB query go through it), `games.views.search_game` for search view tests and `games.catalog.get_game_details` for game details. Behave scenarios tagged `@fake_igdb` get fake IGDB answers from `features/environment.py`; steps change them through `context.search_game` and `context.get_game_details`. The dummy `IGDB_CLIENT_ID` and `IGDB_CLIENT_SECRET` values satisfy settings; they aren't working credentials. The platform steps fake IGDB one level lower instead: they patch `games.igdb_client.requests.post` and use a dummy cache.
 
 Tests never call OpenAI either. `games/test_describe.py` patches `games.describe.OpenAI` and `igdb_client.find_titles` (or IGDB's `_query` to test `find_titles` itself), and patches `games.views.search_by_description` for the search page. `games/test_recommend.py` and the recommendation steps patch `games.describe.OpenAI` and `games.igdb_client._query`. Behave scenarios tagged `@fake_igdb` also get a fake `context.search_by_description`. `OPENAI_API_KEY` can stay unset when running the tests.
 
@@ -73,7 +73,7 @@ class LandingPageTests(TestCase):
         self.assertContains(response, "One save file for")
 ```
 
-- `TestCase` gives each test a fresh, empty database.
+- `TestCase` rolls back each test's database changes, so every test starts from the data its class sets up.
 - `self.client.get("/")` requests a page like a browser would, without running the server.
 - Test what a user would notice (the page shows X, the form rejects Y), not how the code does it internally.
 

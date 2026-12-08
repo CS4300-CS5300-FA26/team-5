@@ -1,6 +1,6 @@
 # Design: Behave acceptance tests
 
-**Status: agreed and built (Sprint 1).** This page records the plan for #29 and why we chose it. We later moved from RAWG to IGDB, so read "RAWG" below as "IGDB". For current commands, see [Testing](../testing.md).
+**Status: agreed and built (Sprint 1).** This page records the plan for #29 and why we chose it. It still says RAWG, which we later replaced with IGDB. For the current IGDB settings, test fakes and commands, see [Testing](../testing.md).
 
 Sprint 1 requires behavior-driven development with Behave, and every story already has Gherkin acceptance criteria. This page covers how those criteria become tests that run locally and in CI.
 

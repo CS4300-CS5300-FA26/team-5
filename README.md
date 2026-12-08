@@ -52,7 +52,7 @@ OPENAI_API_KEY=<OPENAI_API_KEY_HERE>
 
 You can generate a secret key by running
 ```
-python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
+uv run python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
 ```
 
 ### Step 4. Start Redis with Docker
@@ -81,19 +81,24 @@ uv run python manage.py shell -c "from django.core.cache import cache; cache.set
 Expected output: `connected`. To stop Redis, run `docker compose stop redis` from the repository root; run `docker compose up -d --wait redis` to start it again. If Django is later containerized on the same Compose network, use `redis://redis:6379/0` inside that container.
 
 ### Step 5. Run the server
+The first time, and after pulling new migrations, create or update your local database:
 ```bash
 cd binge_and_bosses
+uv run python manage.py migrate
+```
+Then start the server:
+```bash
 uv run python manage.py runserver
 ```
 With `DEBUG=True`, Django prints emails (such as password reset links) in the terminal instead of sending them.
 
 ## How to run the tests
-After Steps 1–3, run the tests from the `binge_and_bosses/` directory (the one containing `manage.py`):
+After Steps 1–4 (the tests need `DEBUG=True` from Step 4), run the tests from the `binge_and_bosses/` directory (the one containing `manage.py`):
 ```bash
 cd binge_and_bosses
 uv run python manage.py test
 ```
-Django creates a temporary test database and deletes it afterward, so the tests do not change `db.sqlite3`. Leave `DATABASE_URL` unset so the tests use local SQLite; never point tests at the production database.
+Django creates a temporary test database and deletes it afterward, so the tests do not change `db.sqlite3`. Leave `DATABASE_URL` unset, and out of `.env`, so the tests use local SQLite; never point tests at the production database.
 
 Note: running `binge_and_bosses/manage.py test` from the repository root finds 0 tests, so `cd` into `binge_and_bosses/` first.
 

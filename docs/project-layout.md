@@ -22,7 +22,7 @@ team-5/
 │   ├── friends/               ← friend requests, friend activity and blocking (Friendship and Block models)
 │   └── games/                 ← the "games" app
 │       ├── models.py          ← Game metadata and Catalog library entries (status, rating, review)
-│       ├── forms.py           ← ReviewForm validates the optional rating and review
+│       ├── forms.py           ← ReviewForm validates the play status and the optional rating and review
 │       ├── views.py           ← home, library, search, game, platform and recommendation views
 │       ├── igdb_client.py     ← every IGDB call: search, game and platform details, title lookups; caches results in Redis
 │       ├── describe.py        ← search by description: an OpenAI model suggests games, IGDB confirms them
@@ -35,8 +35,10 @@ team-5/
 │       └── tests.py, test_*.py
 ├── .github/
 │   ├── workflows/ci.yaml      ← unit tests, Behave, coverage, Ruff lint, a production start check, and the Heroku deploy
-│   ├── workflows/labeler.yml  ← path labels on PRs
+│   ├── workflows/labeler.yml  ← path labels on PRs (rules in labeler.yml)
+│   ├── pull_request_template.md, dependabot.yml, release.yml
 │   └── scripts/               ← the deploy job's smoke test and rollback scripts, and their tests
+├── AGENTS.md                  ← team conventions, also read by the Codex review bot
 ├── docs/                      ← you are here
 ├── pyproject.toml             ← the packages we depend on (edit with `uv add`), Ruff rules
 ├── uv.lock                    ← exact pinned versions of every package; commit it
@@ -56,26 +58,26 @@ New features follow the same path: URL → view → model → template.
 
 Search, game and platform pages fetch IGDB data through `games/igdb_client.py`, which gets and caches the Twitch access token IGDB needs. Opening a game page shows IGDB's data without saving it. Adding a game to a library imports its metadata into `Game` through `games/catalog.py`. The library stores each player's saved games as `Catalog` entries, with their status, rating and review. The game page shows everyone's ratings and reviews; library owners can save their own through `ReviewForm`.
 
-Pages that call IGDB or OpenAI, or that say whether a username exists, are limited per visitor (IP address) with `games/limits.py`, so a script can't use up the site's IGDB rate limit or OpenAI budget. Each visitor gets, per minute: 30 title searches, 10 searches by description, 60 game or platform pages, 10 recommendation pages, 10 sign-up attempts, and 20 friend requests, blocks or unblocks. The limits are on when `DEBUG=False`.
+Pages that call IGDB or OpenAI, or that say whether a username exists, are limited per visitor (IP address) with `games/limits.py`, so a script can't use up the site's IGDB rate limit or OpenAI budget. Each visitor gets, per minute: 30 title searches and 10 searches by description (empty searches don't count), 60 game and platform pages together, 10 recommendation pages, 10 sign-up submissions, and 20 friend requests, blocks and unblocks together. The limits are on by default when `DEBUG=False` (`RATE_LIMIT_ENABLED` overrides that).
 
 ## Pages
 | URL | Name | What it is |
 | --- | --- | --- |
 | `/` | `index` | Visitors get the landing page: what the app does, an example library, Sign up and Log in. Players get their home page: library stats, games popular with other players that they don't have yet, and recently added games. Makes no IGDB calls. |
-| `/search/?q=title` | `game_search` | Search IGDB by title (main games, remakes, remasters, ports and expansions; no mods or alternate editions). Shows every result, 10 per page (`&per_page=` 25, 50 or 100), with cover, score, summary, genres and platform tags, and marks games already in your library. If IGDB fails, a signed-in player sees their last results for the same search (kept in the session). With `&mode=describe`, searches by description instead (see [Search by description](#search-by-description)). Tabs switch the same query between the two. The search box is in the top bar on every page. No login required. |
+| `/search/?q=title` | `game_search` | Search IGDB by title (main games, remakes, remasters, ports and expansions; no mods or alternate editions). Pages through up to 500 matches, best known first, 10 per page (`&per_page=` 25, 50 or 100), with cover, score, summary, genres and platform tags, and marks games already in your library. If IGDB fails, a signed-in player sees their last results for the same search (kept in the session). With `&mode=describe`, searches by description instead (see [Search by description](#search-by-description)). Tabs switch the same query between the two. The search box is in the top bar on every page. No login required. |
 | `/<int:game_id>/` | `game_details` | Details for an IGDB game ID: cover, facts, the IGDB score and our players' average, everyone's reviews, and the player's own status, rating and review. No login required. |
 | `/platforms/<int:platform_id>/` | `platform_details` | An IGDB platform: type, maker, versions with release dates and hardware, official sites, and its 12 most popular games. Linked from platform tags on search and recommendation cards. No login required. |
 | `/library/` | `library` | The user's saved games, statuses and ratings. `?sort=recent` (default), `title` or `rating` (unrated last). Requires login. |
-| `/recommendations/` | `recommendations` | 10 picks at a time, each with a reason (see [Recommendations](#recommendations)). Requires login and at least three ratings. |
+| `/recommendations/` | `recommendations` | Up to 10 picks at a time, each with a reason (see [Recommendations](#recommendations)). Requires login; players with fewer than three ratings are asked to rate more first. |
 | `/<int:game_id>/add/` | `add_to_library` | Add an IGDB game to the user's library. POST and login required. |
 | `/<int:game_id>/remove/` | `remove_from_library` | Remove a game from the user's library. POST and login required. |
-| `/<int:game_id>/review/` | `save_review` | Save the user's rating and review. POST, login and a library entry required. |
+| `/<int:game_id>/review/` | `save_review` | Save the user's play status, rating and review. POST, login and a library entry required. |
 | `/friends/…` | `friends:…` | Friends, requests, activity and blocking (see [Friends](#friends)). |
 | `/profiles/settings/username/`, `password/`, `change_avatar/` | `profiles:change_username`, `profiles:change_password`, `profiles:change_avatar` | Settings pages. Requires login. |
 | `/accounts/signup/` | `signup` | Sign-up. Logs the new user in and goes to the library. |
-| `/accounts/login/` | `login` | Log-in. Goes to the library, or to `?next=` if set. |
+| `/accounts/login/` | `login` | Log-in. Goes to the library, or to a safe `?next=` page if set. |
 | `/accounts/logout/` | `logout` | Log-out. Must be a POST (a form with `{% csrf_token %}`), not a link. Goes to the login page. |
-| `/accounts/password_reset/` | `password_reset` | Request a reset link by email; the same answer whether or not the email is registered. The link's pages follow under `/accounts/reset/`. |
+| `/accounts/password_reset/` | `password_reset` | Request a reset link by email; the same answer whether or not the email is registered. Then `password_reset_done`, the emailed link `/accounts/reset/<uidb64>/<token>/` (`password_reset_confirm`, valid for one hour and once), and `/accounts/reset/done/` (`password_reset_complete`). |
 | `DJANGO_ADMIN_URL` (default `/admin/`) | | Django admin. Production uses a different path; ask the team for it. |
 
 Use the name in code and templates (`reverse("library")`, `{% url 'login' %}`) rather than writing the URL out. The redirects after logging in and out are set by `LOGIN_REDIRECT_URL` and `LOGOUT_REDIRECT_URL` in `settings.py`.
@@ -130,18 +132,18 @@ Then add it to `INSTALLED_APPS` in `settings.py`. `startapp` doesn't create a `u
 
 A player can describe the game they want ("zelda but darker", "a cozy co-op farming game on Switch") instead of typing its title. `games/describe.py` sends the description to an OpenAI model with a strict JSON schema. The model suggests up to 12 games by title and release year, plus up to four short tags for what it understood. `igdb_client.find_titles` then looks the titles up in one IGDB query, so every result is a real IGDB game:
 
-- Titles match exactly, ignoring case and curly quotes. Titles IGDB doesn't have are left out. When several games share a title, the one from the suggested year wins.
+- Titles match exactly, ignoring case and curly quotes. Titles IGDB doesn't have are left out. When several games share a title, the one from the suggested year wins, else the best-known one.
 - Results keep the model's order, best match first, up to ten. Each description's results are cached for an hour, so repeating a search doesn't call the model again.
-- Naming a game or series ("zelda") lists games from it. A comparison ("games like zelda", "hades but shorter") lists other games, never the named one or its series.
+- The prompt asks the model to list games from a named series ("zelda"), and to leave the named game and its series out of a comparison ("games like zelda", "hades but shorter").
 - The page shows the model's tags as pills above the results.
 
 We first had the model pick IGDB genres, themes, game modes and platforms, but those lists can't say "third-person", "shorter" or "darker", so those searches came back wrong.
 
 ## Recommendations
 
-`games/recommend.py` sends the player's rated games (up to 20, highest rated first) and backlog to the same OpenAI setup as search by description. The model suggests up to 30 games, each with a one-sentence reason that names a rated game when it can. IGDB confirms the titles in one query, and games already in the player's library are left out, so every pick is a real IGDB game the player doesn't have.
+`games/recommend.py` sends the player's rated games (up to 20, highest rated first) and their 10 most recently added Not Started games to the same OpenAI setup as search by description. The model suggests up to 30 games, each with a one-sentence reason that names a rated game when it can. IGDB confirms the titles in one query, and games already in the player's library are left out, so every pick is a real IGDB game the player doesn't have.
 
-The page shows 10 picks with the same cards as search results, plus the reason. **Load more results** (`?count=20`, up to 50) shows 10 more. When the cached picks run out, the next model call lists the titles it already suggested as excluded. Picks are cached per player for an hour, keyed on their ratings and backlog, so a new rating gets new picks. While the model works, the top bar's AI loading panel shows what's happening.
+The page shows up to 10 picks with the same cards as search results, plus the reason. **Load more results** (`?count=20`, up to 50) adds up to 10 more. When the cached picks run out, the next model call lists the titles it already suggested as excluded. Picks are cached per player for an hour, keyed on their ratings and backlog, so a new rating gets new picks. While the model works, the top bar's AI loading panel shows what's happening.
 
 ## Friends
 
@@ -151,7 +153,7 @@ The `friends/` app owns `Friendship` and `Block`. A `Friendship` has a sender, a
 - Declining hides the request and starts a 7-day wait before the sender can send another. The player who declined can send a request the other way at any time.
 - Cancelling a pending request or removing a friendship deletes the record, so either player can send a new request right away.
 - Blocking deletes any friendship or request between the two players and stops requests in both directions until the blocker unblocks. If both players block each other, both have to unblock. Send and block lock the same user row, so a request sent while the other player blocks can't be left behind.
-- Friend activity shows accepted friends' games marked Playing, linked to their game pages.
+- Friend activity shows accepted friends' games marked Playing, with a link to each game that has an IGDB ID.
 
 | URL | Name | Behavior |
 | --- | --- | --- |
