@@ -3,9 +3,10 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import PasswordChangeForm
 from .models import Profile
 from django.contrib.auth.validators import ASCIIUsernameValidator
+from django.core.files.uploadedfile import UploadedFile
+from .custom_validators import clean_avatar_upload
 
 User = get_user_model()
-MAX_AVATAR_MB = 2
 
 
 class UsernameChangeForm(forms.ModelForm):
@@ -61,16 +62,25 @@ class AvatarForm(forms.ModelForm):
     class Meta:
         model = Profile
         fields = ["avatar"]
-        widgets = {"avatar": forms.FileInput(attrs={"class": "form-control", "accept": "image/*"})}
+        widgets = {
+            "avatar": forms.FileInput(
+                attrs={"class": "form-control", "accept": "image/png, image/jpeg, image/webp, image/gif"}
+            )
+        }
 
     def clean_avatar(self):
-        """
-        Reject any files larger than the variable MAX_AVATAR_MB
-        """
         avatar = self.cleaned_data.get("avatar")
 
-        # hasattr: an unchanged existing avatar has no.size on the upload object
-        if avatar and hasattr(avatar, "size") and avatar.size > MAX_AVATAR_MB * 1024 * 1024:
-            raise forms.ValidationError(f"Image must be smaller than {MAX_AVATAR_MB} MB.")
+        if not isinstance(avatar, UploadedFile):
+            return avatar
 
-        return avatar
+        return clean_avatar_upload(avatar)
+
+    def save(self, commit=True):
+        if "avatar" in self.changed_data and self.instance.pk:
+            old = Profile.objects.filter(pk=self.instance.pk).first()
+
+            if old and old.avatar:
+                old.avatar.delete(save=False)
+
+        return super().save(commit=commit)
