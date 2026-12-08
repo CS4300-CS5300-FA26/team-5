@@ -23,15 +23,27 @@ COVER_URL = "https://images.igdb.com/igdb/image/upload/t_cover_big/{}.jpg"
 LOGO_URL = "https://images.igdb.com/igdb/image/upload/t_logo_med/{}.jpg"
 TOKEN_CACHE_KEY = "igdb_access_token"
 SEARCH_LIMIT = 500  # the most IGDB returns for one query
+PLATFORM_CACHE_SECONDS = 86400
 NOT_CACHED = object()  # tells a cache miss apart from a cached None
 # Game cache keys use v2 because older entries store platform names without ids.
 FIELDS = (
     "name,summary,first_release_date,total_rating,cover.image_id,genres.name,platforms.id,platforms.name,game_type"
 )
 PLATFORM_FIELDS = (
-    "name,abbreviation,generation,platform_family.name,summary,platform_logo.image_id,"
-    "versions.platform_version_release_dates.date"
+    "name,abbreviation,alternative_name,generation,platform_type.name,platform_family.name,summary,"
+    "platform_logo.image_id,versions.name,versions.cpu,versions.memory,versions.storage,versions.media,"
+    "versions.resolutions,versions.connectivity,versions.companies.manufacturer,versions.companies.company.name,"
+    "versions.platform_version_release_dates.date,versions.platform_version_release_dates.release_region.region,"
+    "websites.url,websites.type.type,websites.category"
 )
+HARDWARE_FIELDS = {
+    "cpu": "CPU",
+    "memory": "Memory",
+    "storage": "Storage",
+    "media": "Media",
+    "resolutions": "Resolutions",
+    "connectivity": "Connectivity",
+}
 # Main games, standalone expansions, remakes, remasters, expanded games and ports.
 # Leaves out mods, DLC, bundles and alternate editions (version_parent), which crowd out the real game.
 RELEASES = "game_type = (0,4,8,9,10,11) & version_parent = null"
@@ -89,36 +101,80 @@ class IgdbUnavailable(Exception):
 
 def get_platform_details(platform_id):
     """One platform by IGDB id, or None if unknown. Raise IgdbUnavailable if the lookup fails."""
-    cache_key = f"PlatformDetails_{int(platform_id)}"
+    cache_key = f"PlatformDetails_v2_{int(platform_id)}"
     platform = _cache_get(cache_key, NOT_CACHED)
     if platform is NOT_CACHED:
         rows = _query(f"fields {PLATFORM_FIELDS}; where id = {int(platform_id)};", url=PLATFORMS_URL)
         if rows is None:
             raise IgdbUnavailable
         platform = _platform(rows[0]) if rows else None
-        _cache_set(cache_key, platform, 86400)
+        _cache_set(cache_key, platform, PLATFORM_CACHE_SECONDS)
     return platform
 
 
-def _platform(data):
+def get_popular_platform_games(platform_id):
+    """The platform's most-rated games, or None if IGDB fails."""
+    platform_id = int(platform_id)
+    cache_key = f"PopularPlatformGames_{platform_id}"
+    games = _cache_get(cache_key)
+    if games is None:
+        rows = _query(
+            f"fields {FIELDS}; where platforms = ({platform_id}) & {RELEASES}; sort total_rating_count desc; limit 12;"
+        )
+        if rows is None:
+            return None
+        games = [_game(row) for row in rows]
+        _cache_set(cache_key, games, PLATFORM_CACHE_SECONDS)
+    return games
+
+
+def _platform_version(data):
     earliest = min(
-        (
-            release["date"]
-            for version in data.get("versions", [])
-            for release in version.get("platform_version_release_dates", [])
-            if release.get("date") is not None
-        ),
-        default=None,
+        (release for release in data.get("platform_version_release_dates") or [] if release.get("date") is not None),
+        key=lambda release: release["date"],
+        default={},
+    )
+    timestamp = earliest.get("date")
+    return {
+        "name": data.get("name"),
+        "released": datetime.fromtimestamp(timestamp, timezone.utc).date() if timestamp is not None else None,
+        "region": (earliest.get("release_region") or {}).get("region"),
+        "hardware": {label: data[field] for field, label in HARDWARE_FIELDS.items() if data.get(field)},
+    }
+
+
+def _official_website(site):
+    kind = (site.get("type") or {}).get("type")
+    return (site.get("url") or "").startswith(("https://", "http://")) and (
+        kind.casefold() == "official" if kind else site.get("category") == 1
+    )
+
+
+def _platform(data):
+    raw_versions = data.get("versions") or []
+    versions = [_platform_version(version) for version in raw_versions]
+    makers = dict.fromkeys(
+        company["company"]["name"]
+        for version in raw_versions
+        for company in version.get("companies") or []
+        if company.get("manufacturer") and (company.get("company") or {}).get("name")
     )
     image_id = (data.get("platform_logo") or {}).get("image_id")
     return {
         "name": data.get("name"),
         "abbreviation": data.get("abbreviation"),
+        "alternative_name": data.get("alternative_name"),
         "generation": data.get("generation"),
+        "type": (data.get("platform_type") or {}).get("name"),
         "family": (data.get("platform_family") or {}).get("name"),
         "summary": data.get("summary"),
         "logo": LOGO_URL.format(image_id) if image_id else "",
-        "released": datetime.fromtimestamp(earliest, timezone.utc).date() if earliest is not None else None,
+        "released": min(
+            (version["released"] for version in versions if version["released"] is not None), default=None
+        ),
+        "makers": list(makers)[:4],
+        "versions": versions,
+        "websites": list(dict.fromkeys(site["url"] for site in data.get("websites") or [] if _official_website(site))),
     }
 
 

@@ -2,26 +2,35 @@
 {% block title %}{{ platform.name|default:"Platform details" }} | Binge and Bosses{% endblock %}
 {% block extra_head %}{% include "games/_landing_head.html" %}{% endblock %}
 {% block content %}
-<div class="landing home details-page">
-    <section class="home-panel">
+<div class="landing home details-page gap-3">
+    <section class="home-panel platform-overview">
         {% if error %}
             <h1>Platform details</h1>
             <p class="alert alert-danger mb-0" role="alert">{{ error }}</p>
         {% else %}
             <header class="details-head d-flex flex-wrap align-items-center gap-3">
-                {% if platform.logo %}<img class="img-fluid" src="{{ platform.logo }}" alt="">{% endif %}
+                {% if platform.logo %}<img class="platform-logo" src="{{ platform.logo }}" alt="">{% endif %}
                 <h1>{{ platform.name|default:"Platform details" }}</h1>
             </header>
-            {% if platform.summary %}<p class="details-summary mt-3">{{ platform.summary }}</p>{% endif %}
+            {% if platform.summary %}<p class="details-summary">{{ platform.summary }}</p>{% endif %}
             <dl class="details-facts">
                 {% if platform.abbreviation %}
                     <div><dt class="hud">Abbreviation</dt><dd>{{ platform.abbreviation }}</dd></div>
+                {% endif %}
+                {% if platform.alternative_name %}
+                    <div><dt class="hud">Alternative name</dt><dd>{{ platform.alternative_name }}</dd></div>
+                {% endif %}
+                {% if platform.type %}
+                    <div><dt class="hud">Platform type</dt><dd>{{ platform.type }}</dd></div>
                 {% endif %}
                 {% if platform.generation is not None %}
                     <div><dt class="hud">Generation</dt><dd>{{ platform.generation }}</dd></div>
                 {% endif %}
                 {% if platform.family %}
                     <div><dt class="hud">Platform family</dt><dd>{{ platform.family }}</dd></div>
+                {% endif %}
+                {% if platform.makers %}
+                    <div><dt class="hud">Manufacturer</dt><dd>{{ platform.makers|join:", " }}</dd></div>
                 {% endif %}
                 {% if platform.released %}
                     <div>
@@ -30,7 +39,66 @@
                     </div>
                 {% endif %}
             </dl>
+            {% if platform.websites %}
+                <div>
+                    <h2 class="h5 mb-2">Official websites</h2>
+                    <ul class="list-unstyled mb-0">
+                        {% for url in platform.websites %}
+                            <li><a class="text-break" href="{{ url }}" target="_blank" rel="noopener">{{ url }}</a></li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            {% endif %}
         {% endif %}
     </section>
+
+    {% if platform %}
+        {% if platform.versions %}
+            <section class="home-panel" aria-labelledby="platform-versions-title">
+                <h2 id="platform-versions-title">Versions</h2>
+                <div class="row row-cols-1 row-cols-lg-2 g-3">
+                    {% for version in platform.versions %}
+                        <article class="col">
+                            <div class="bg-body border rounded p-3">
+                                <h3 class="h5">{{ version.name|default:"Version" }}</h3>
+                                {% if version.released %}
+                                    <p class="home-muted mt-1">
+                                        <time datetime="{{ version.released|date:'Y-m-d' }}">{{ version.released|date:"M j, Y" }}</time>
+                                        {% if version.region %}· {{ version.region }}{% endif %}
+                                    </p>
+                                {% endif %}
+                                {% if version.hardware %}
+                                    <dl class="details-facts mt-2">
+                                        {% for label, value in version.hardware.items %}
+                                            <div><dt class="hud">{{ label }}</dt><dd class="text-break">{{ value }}</dd></div>
+                                        {% endfor %}
+                                    </dl>
+                                {% endif %}
+                            </div>
+                        </article>
+                    {% endfor %}
+                </div>
+            </section>
+        {% endif %}
+        <section class="home-panel" aria-labelledby="platform-popular-title">
+            <h2 id="platform-popular-title">Popular games on this platform</h2>
+            {% if popular_games is None %}
+                <p class="home-muted">Could not load popular games.</p>
+            {% elif popular_games %}
+                <ul class="home-covers list-unstyled mb-0">
+                    {% for game in popular_games %}
+                        <li>
+                            <a href="{% url 'game_details' game.id %}">
+                                {% include "games/_cover.html" with game=game %}
+                                <span class="text-break">{{ game.name }}</span>
+                            </a>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p class="home-muted">No games found for this platform.</p>
+            {% endif %}
+        </section>
+    {% endif %}
 </div>
 {% endblock %}
