@@ -16,6 +16,14 @@
     const TITLE_ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
     const AI_ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></svg>';
 
+    // <select data-autosubmit> submits its form on change (the "Show N" picker on search results).
+    // Kept here instead of an inline onchange="" so the Content-Security-Policy can block inline scripts.
+    document.addEventListener("change", (event) => {
+        if (event.target.matches("select[data-autosubmit]")) {
+            event.target.form.submit();
+        }
+    });
+
     document.addEventListener("DOMContentLoaded", () => {
         const form = document.querySelector("[data-search]");
         const progress = document.querySelector("[data-search-progress]");

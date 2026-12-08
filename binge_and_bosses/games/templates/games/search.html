@@ -48,7 +48,7 @@
                         <input type="hidden" name="q" value="{{ query }}">
                         {% if mode %}<input type="hidden" name="mode" value="{{ mode }}">{% endif %}
                         <label class="hud" for="search-per-page">Show</label>
-                        <select id="search-per-page" class="form-select form-select-sm" name="per_page" onchange="this.form.submit()">
+                        <select id="search-per-page" class="form-select form-select-sm" name="per_page" data-autosubmit>
                             {% for size in page_sizes %}
                                 <option value="{{ size }}"{% if size == per_page %} selected{% endif %}>{{ size }}</option>
                             {% endfor %}

@@ -222,6 +222,43 @@ class HttpsSettingsTests(TestCase):
         self.assertFalse(csrf_secure)
 
 
+class ContentSecurityPolicyTests(TestCase):
+    """Every page sends a CSP that only allows scripts from our static files and the Bootstrap CDN."""
+
+    def test_pages_send_a_report_only_policy_by_default(self):
+        response = self.client.get("/")
+        policy = response.headers["Content-Security-Policy-Report-Only"]
+        script_src = re.search(r"script-src ([^;]*)", policy).group(1)
+        self.assertEqual(script_src.split(), ["'self'", "https://cdn.jsdelivr.net"])
+        self.assertIn("object-src 'none'", policy)
+        self.assertIn("frame-ancestors 'none'", policy)
+
+    def test_policy_is_enforced_when_report_only_is_off(self):
+        code = (
+            "import json; from django.conf import settings as s;"
+            " print(json.dumps([bool(s.SECURE_CSP), bool(s.SECURE_CSP_REPORT_ONLY)]))"
+        )
+        result = subprocess.run(
+            [sys.executable, "-c", code],
+            cwd=settings.BASE_DIR,
+            env={**os.environ, "DJANGO_SETTINGS_MODULE": "binge_and_bosses.settings", "CSP_REPORT_ONLY": "False"},
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        self.assertEqual(json.loads(result.stdout), [True, False])
+
+    def test_templates_have_no_inline_event_handlers(self):
+        # An enforced CSP blocks onclick="" and similar, so behaviour belongs in static JS files.
+        handler = re.compile(r"<[^>]*\son[a-z]+\s*=", re.IGNORECASE)
+        offenders = [
+            str(path.relative_to(settings.BASE_DIR))
+            for path in settings.BASE_DIR.rglob("templates/**/*.html")
+            if handler.search(path.read_text(encoding="utf-8"))
+        ]
+        self.assertEqual(offenders, [])
+
+
 class CloudinarySettingsTests(TestCase):
     """Turning on Cloudinary for uploads must not break the Heroku build or static files."""
 
