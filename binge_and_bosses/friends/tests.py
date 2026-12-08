@@ -3,7 +3,6 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
-from unittest.mock import patch
 
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
@@ -11,7 +10,7 @@ from django.urls import reverse
 from games.models import Catalog, Game
 
 from .models import Friendship
-from .views import FRIEND_REQUESTS_PER_MINUTE
+from .views import FRIEND_REQUESTS_PER_MINUTE, SELF_REQUEST_MESSAGES
 
 LOCAL_CACHE = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
 
@@ -45,11 +44,18 @@ class FriendRequestTests(TestCase):
     def test_unknown_self_and_blank_requests_create_nothing(self):
         for username, message in [
             ("missing", "No player with that username"),
-            ("alice", "You cannot add yourself."),
             ("", "This field is required."),
         ]:
             with self.subTest(username=username):
                 self.assertContains(self.send(username), message)
+                self.assertFalse(Friendship.objects.exists())
+
+    def test_request_to_yourself_gets_a_random_joke(self):
+        for pick in SELF_REQUEST_MESSAGES:
+            with self.subTest(pick=pick), patch("friends.views.random.choice", return_value=pick) as choice:
+                response = self.send("alice")
+                choice.assert_called_once_with(SELF_REQUEST_MESSAGES)
+                self.assertEqual(response.context["form"].errors["username"], [pick])
                 self.assertFalse(Friendship.objects.exists())
 
     def test_duplicate_and_reverse_request_stay_pending(self):

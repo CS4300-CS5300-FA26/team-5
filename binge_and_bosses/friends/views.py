@@ -1,3 +1,4 @@
+import random
 from datetime import timedelta
 
 from django.contrib import messages
@@ -16,6 +17,15 @@ from .forms import FriendRequestForm
 from .models import Friendship
 
 DECLINE_COOLDOWN = timedelta(days=7)
+
+# One of these, picked at random, when a player sends a friend request to themselves
+SELF_REQUEST_MESSAGES = (
+    "You're already your own best friend.",
+    "Bold move, but you can't friend yourself. Try someone else!",
+    "Player 1, meet Player 1. You've already met.",
+    "No co-op with yourself, sorry! Find a player 2.",
+    "That's you! You're already in your own party.",
+)
 
 # Friend requests a player can send a minute. The form says whether a username exists, and the
 # sent list would show it anyway, so a limit is what stops a script from listing every player.
@@ -78,7 +88,7 @@ def send(request):
     if recipient is None:
         form.add_error("username", "No player with that username")
     elif recipient == request.user:
-        form.add_error("username", "You cannot add yourself.")
+        form.add_error("username", random.choice(SELF_REQUEST_MESSAGES))
     else:
         return _send_to_player(request, recipient)
     return friends_page(request, form)
