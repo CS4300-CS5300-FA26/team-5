@@ -114,9 +114,9 @@ CONTENT_SECURITY_POLICY = {
     "form-action": [CSP.SELF],
     "frame-ancestors": [CSP.NONE],
 }
-# Report-only by default: browsers log violations to the console but block nothing.
-# Once pages show no violations, set CSP_REPORT_ONLY=False (Heroku config var) to enforce it.
-if config("CSP_REPORT_ONLY", default=True, cast=bool):
+# Enforced by default. If the policy ever breaks a page in production, set the Heroku config var
+# CSP_REPORT_ONLY=True: browsers then only log violations to the console, without blocking anything.
+if config("CSP_REPORT_ONLY", default=False, cast=bool):
     SECURE_CSP_REPORT_ONLY = CONTENT_SECURITY_POLICY
 else:
     SECURE_CSP = CONTENT_SECURITY_POLICY

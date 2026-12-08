@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from bs4 import BeautifulSoup
 from django.conf import settings
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 
@@ -225,28 +225,37 @@ class HttpsSettingsTests(TestCase):
 class ContentSecurityPolicyTests(TestCase):
     """Every page sends a CSP that only allows scripts from our static files and the Bootstrap CDN."""
 
-    def test_pages_send_a_report_only_policy_by_default(self):
+    def load_csp_modes(self, **env):
+        # Settings are read once at startup, so each check runs in a fresh process.
+        code = (
+            "import json; from django.conf import settings as s;"
+            " print(json.dumps([bool(s.SECURE_CSP), bool(s.SECURE_CSP_REPORT_ONLY)]))"
+        )
+        clean_env = {key: value for key, value in os.environ.items() if key != "CSP_REPORT_ONLY"}
+        result = subprocess.run(
+            [sys.executable, "-c", code],
+            cwd=settings.BASE_DIR,
+            env={**clean_env, "DJANGO_SETTINGS_MODULE": "binge_and_bosses.settings", **env},
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        return json.loads(result.stdout)
+
+    @override_settings(SECURE_CSP=settings.CONTENT_SECURITY_POLICY, SECURE_CSP_REPORT_ONLY={})
+    def test_pages_send_the_policy(self):
         response = self.client.get("/")
-        policy = response.headers["Content-Security-Policy-Report-Only"]
+        policy = response.headers["Content-Security-Policy"]
         script_src = re.search(r"script-src ([^;]*)", policy).group(1)
         self.assertEqual(script_src.split(), ["'self'", "https://cdn.jsdelivr.net"])
         self.assertIn("object-src 'none'", policy)
         self.assertIn("frame-ancestors 'none'", policy)
 
     def test_policy_is_enforced_when_report_only_is_off(self):
-        code = (
-            "import json; from django.conf import settings as s;"
-            " print(json.dumps([bool(s.SECURE_CSP), bool(s.SECURE_CSP_REPORT_ONLY)]))"
-        )
-        result = subprocess.run(
-            [sys.executable, "-c", code],
-            cwd=settings.BASE_DIR,
-            env={**os.environ, "DJANGO_SETTINGS_MODULE": "binge_and_bosses.settings", "CSP_REPORT_ONLY": "False"},
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-        self.assertEqual(json.loads(result.stdout), [True, False])
+        self.assertEqual(self.load_csp_modes(CSP_REPORT_ONLY="False"), [True, False])
+
+    def test_report_only_mode_blocks_nothing(self):
+        self.assertEqual(self.load_csp_modes(CSP_REPORT_ONLY="True"), [False, True])
 
     def test_templates_have_no_inline_event_handlers(self):
         # An enforced CSP blocks onclick="" and similar, so behaviour belongs in static JS files.
