@@ -5,10 +5,15 @@ from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
+from games.limits import over_limit, too_many_requests
 from games.models import Catalog
 
 from .forms import FriendRequestForm
 from .models import Friendship
+
+# Friend requests a player can send a minute. The form says whether a username exists, and the
+# sent list would show it anyway, so a limit is what stops a script from listing every player.
+FRIEND_REQUESTS_PER_MINUTE = 20
 
 
 def friends_page(request, form=None):
@@ -58,6 +63,8 @@ def index(request):
 @login_required
 @require_POST
 def send(request):
+    if over_limit(request, "friend_request", FRIEND_REQUESTS_PER_MINUTE):
+        return too_many_requests(request)
     form = FriendRequestForm(request.POST)
     if not form.is_valid():
         return friends_page(request, form)

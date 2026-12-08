@@ -325,3 +325,21 @@ class CloudinarySettingsTests(TestCase):
         result = self.run_with_cloudinary("-c", code)
         self.assertEqual(result.returncode, 0, result.stderr[-500:])
         self.assertEqual(result.stdout.strip(), "/static/css/navbar.css")
+
+
+class PrivatePageCacheTests(TestCase):
+    """
+    A signed-in player's pages aren't stored by the browser, so on a shared computer the back
+    button can't show them to the next person after logout
+    """
+
+    def test_signed_in_pages_are_not_stored(self):
+        self.client.force_login(User.objects.create_user(username="alice", email="alice@example.com"))
+        for name in ("library", "friends:index", "profiles:change_username"):
+            with self.subTest(page=name):
+                cache_control = self.client.get(reverse(name))["Cache-Control"]
+                self.assertIn("no-store", cache_control)
+                self.assertIn("private", cache_control)
+
+    def test_visitor_pages_keep_normal_caching(self):
+        self.assertNotIn("Cache-Control", self.client.get(reverse("index")))
