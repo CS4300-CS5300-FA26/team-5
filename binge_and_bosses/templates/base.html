@@ -32,6 +32,9 @@
             <ul class="topbar-links">
                 <li><a href="{% url 'library' %}"{% if page == 'library' %} aria-current="page"{% endif %}>Library</a></li>
                 <li><a href="{% url 'friends:index' %}"{% if request.resolver_match.namespace == 'friends' %} aria-current="page"{% endif %}>Friends</a></li>
+                {% if user.is_authenticated %}
+                    <li><a href="{% url 'recommendations' %}"{% if page == 'recommendations' %} aria-current="page"{% endif %}>Recommendations</a></li>
+                {% endif %}
             </ul>
 
             {# The search page and a game opened from it keep the query and its mode in the box #}
@@ -73,6 +76,7 @@
                             {# The top bar hides its links on small screens, so they show here instead #}
                             <li class="d-lg-none"><a class="dropdown-item" href="{% url 'library' %}">Library</a></li>
                             <li class="d-lg-none"><a class="dropdown-item" href="{% url 'friends:index' %}">Friends</a></li>
+                            <li class="d-lg-none"><a class="dropdown-item" href="{% url 'recommendations' %}"{% if page == 'recommendations' %} aria-current="page"{% endif %}>Recommendations</a></li>
                             <li class="d-lg-none"><hr class="dropdown-divider"></li>
                             <li><h2 class="dropdown-header">Settings</h2></li>
                             <li><a class="dropdown-item" href="{% url 'profiles:change_username' %}"{% if page == 'change_username' %} aria-current="page"{% endif %}>Change Username</a></li>

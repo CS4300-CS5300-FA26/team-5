@@ -228,3 +228,4 @@ A PR appears in the first matching category; add its manual label before generat
 | 12/07/2026 | OpenAI Codex | Helped implement Story 11 friend activity (#18): corrected the activity query placement, added the Friends page activity section, and wrote unit tests and Behave scenarios. |
 
 | 12/07/2026 | Claude Opus 5.5 | Assisted in enabling HSTS and added a CSP that has both a reporting mode and an eforcing mode that can be toggled between. Also created test to verify behavior of both modes of the CSP. Also helped update the deployment doc to reflect changes.|
+| 12/08/2026 | Codex (GPT-6.2 Sol), Claude Code (Claude Opus 5.5) | Planned Story 2 and generated the Recommendations page, the OpenAI prompt and IGDB checks, and the Django and Behave tests. Ran the tests before and after implementation, then checked coverage and Ruff. Submitted in a pull request for teammate review. |

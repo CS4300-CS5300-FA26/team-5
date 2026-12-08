@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Recommendations | Binge and Bosses{% endblock %}
+{% block extra_head %}
+    {% include "games/_landing_head.html" %}
+{% endblock %}
+{% block content %}
+<div class="landing search">
+    <header class="search-top">
+        <h1>Recommendations</h1>
+    </header>
+
+    {% if needed %}
+        <p class="home-panel home-muted">Rate {{ needed }} more game{{ needed|pluralize }} in <a href="{% url 'library' %}">your library</a> to get recommendations.</p>
+    {% elif error %}
+        <p class="alert alert-danger" role="alert">Could not load recommendations. Try again.</p>
+    {% elif picks %}
+        <ul class="search-results">
+            {% for game in picks %}
+                <li>
+                    <article>
+                        {% if game.cover %}
+                            <img class="cover" src="{{ game.cover }}" alt="" loading="lazy">
+                        {% else %}
+                            <span class="cover" style="--h: {% widthratio game.id 1 47 %}" aria-hidden="true"></span>
+                        {% endif %}
+                        <div class="search-info">
+                            <div class="search-tags">
+                                <span class="pill search-year">{{ game.released|slice:":4"|default:"Year unknown" }}</span>
+                            </div>
+                            <h2><a href="{% url 'game_details' game.id %}">{{ game.name }}</a></h2>
+                            <p class="home-muted">{{ game.reason }}</p>
+                        </div>
+                    </article>
+                </li>
+            {% endfor %}
+        </ul>
+        <p class="search-credit">Game data provided by <a href="https://www.igdb.com">IGDB</a>.</p>
+    {% else %}
+        <p class="home-panel home-muted">No recommendations found. Rate more games in <a href="{% url 'library' %}">your library</a> to get new picks.</p>
+    {% endif %}
+</div>
+{% endblock %}
