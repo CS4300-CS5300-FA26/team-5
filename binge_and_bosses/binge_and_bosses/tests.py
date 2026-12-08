@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from bs4 import BeautifulSoup
 from django.conf import settings
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 
@@ -190,12 +190,8 @@ class NavBarAuthenticated(TestCase):
 class HttpsSettingsTests(TestCase):
     """Heroku sets DYNO on every dyno; there the site is HTTPS only. Locally it stays plain HTTP."""
 
-    def load_settings(self, **env):
-        # Import settings in a fresh process, since they're read once at startup.
-        code = (
-            "import json; from django.conf import settings as s; print(json.dumps([s.SECURE_PROXY_SSL_HEADER,"
-            " s.SECURE_SSL_REDIRECT, s.SESSION_COOKIE_SECURE, s.CSRF_COOKIE_SECURE]))"
-        )
+    def run_with_settings(self, code, **env):
+        # Run in a fresh process, since settings are read once at startup.
         clean_env = {key: value for key, value in os.environ.items() if key != "DYNO"}
         result = subprocess.run(
             [sys.executable, "-c", code],
@@ -206,6 +202,26 @@ class HttpsSettingsTests(TestCase):
             check=True,
         )
         return json.loads(result.stdout)
+
+    def load_settings(self, **env):
+        return self.run_with_settings(
+            "import json; from django.conf import settings as s; print(json.dumps([s.SECURE_PROXY_SSL_HEADER,"
+            " s.SECURE_SSL_REDIRECT, s.SESSION_COOKIE_SECURE, s.CSRF_COOKIE_SECURE]))",
+            **env,
+        )
+
+    def hsts_header(self, **env):
+        # An HTTPS request (as Heroku's router forwards it) passed through Django's SecurityMiddleware.
+        # secure=True makes it HTTPS locally too, so HSTS turned on outside Heroku would show up.
+        return self.run_with_settings(
+            "import json, django; django.setup();"
+            " from django.http import HttpResponse; from django.middleware.security import SecurityMiddleware;"
+            " from django.test import RequestFactory;"
+            " request = RequestFactory().get('/', secure=True, HTTP_X_FORWARDED_PROTO='https');"
+            " response = SecurityMiddleware(lambda request: HttpResponse())(request);"
+            " print(json.dumps(response.headers.get('Strict-Transport-Security')))",
+            **env,
+        )
 
     def test_heroku_redirects_to_https_and_uses_secure_cookies(self):
         proxy_header, redirect, session_secure, csrf_secure = self.load_settings(DYNO="web.1")
@@ -220,6 +236,58 @@ class HttpsSettingsTests(TestCase):
         self.assertFalse(redirect)
         self.assertFalse(session_secure)
         self.assertFalse(csrf_secure)
+
+    def test_heroku_sends_hsts_for_a_year_including_subdomains(self):
+        self.assertEqual(self.hsts_header(DYNO="web.1"), "max-age=31536000; includeSubDomains")
+
+    def test_local_runs_send_no_hsts(self):
+        self.assertIsNone(self.hsts_header())
+
+
+class ContentSecurityPolicyTests(TestCase):
+    """Every page sends a CSP that only allows scripts from our static files and the Bootstrap CDN."""
+
+    def load_csp_modes(self, **env):
+        # Settings are read once at startup, so each check runs in a fresh process.
+        code = (
+            "import json; from django.conf import settings as s;"
+            " print(json.dumps([bool(s.SECURE_CSP), bool(s.SECURE_CSP_REPORT_ONLY)]))"
+        )
+        clean_env = {key: value for key, value in os.environ.items() if key != "CSP_REPORT_ONLY"}
+        result = subprocess.run(
+            [sys.executable, "-c", code],
+            cwd=settings.BASE_DIR,
+            env={**clean_env, "DJANGO_SETTINGS_MODULE": "binge_and_bosses.settings", **env},
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        return json.loads(result.stdout)
+
+    @override_settings(SECURE_CSP=settings.CONTENT_SECURITY_POLICY, SECURE_CSP_REPORT_ONLY={})
+    def test_pages_send_the_policy(self):
+        response = self.client.get("/")
+        policy = response.headers["Content-Security-Policy"]
+        script_src = re.search(r"script-src ([^;]*)", policy).group(1)
+        self.assertEqual(script_src.split(), ["'self'", "https://cdn.jsdelivr.net"])
+        self.assertIn("object-src 'none'", policy)
+        self.assertIn("frame-ancestors 'none'", policy)
+
+    def test_policy_is_enforced_when_report_only_is_off(self):
+        self.assertEqual(self.load_csp_modes(CSP_REPORT_ONLY="False"), [True, False])
+
+    def test_report_only_mode_blocks_nothing(self):
+        self.assertEqual(self.load_csp_modes(CSP_REPORT_ONLY="True"), [False, True])
+
+    def test_templates_have_no_inline_event_handlers(self):
+        # An enforced CSP blocks onclick="" and similar, so behaviour belongs in static JS files.
+        handler = re.compile(r"<[^>]*\son[a-z]+\s*=", re.IGNORECASE)
+        offenders = [
+            str(path.relative_to(settings.BASE_DIR))
+            for path in settings.BASE_DIR.rglob("templates/**/*.html")
+            if handler.search(path.read_text(encoding="utf-8"))
+        ]
+        self.assertEqual(offenders, [])
 
 
 class CloudinarySettingsTests(TestCase):

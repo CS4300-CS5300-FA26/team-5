@@ -17,6 +17,7 @@ from decouple import Csv
 
 import dj_database_url
 from django.core.exceptions import ImproperlyConfigured
+from django.utils.csp import CSP
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -51,6 +52,8 @@ if ON_HEROKU:
     SECURE_SSL_REDIRECT = True
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = 31536000
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
 
 # Per-visitor limits on pages that call IGDB or OpenAI (games/limits.py). On when DEBUG is off, as in
 # production. Off for local runs and tests, so they don't count against each other in your local Redis.
@@ -92,7 +95,31 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "axes.middleware.AxesMiddleware",
+    "django.middleware.csp.ContentSecurityPolicyMiddleware",
 ]
+
+# Content-Security-Policy (Django's built-in CSP). Scripts only load from our own static files
+# and the Bootstrap CDN, so injected <script> tags and inline handlers don't run.
+# Inline style="" attributes stay allowed: templates use them for CSS variables (cover heights, bar widths).
+CONTENT_SECURITY_POLICY = {
+    "default-src": [CSP.SELF],
+    "script-src": [CSP.SELF, "https://cdn.jsdelivr.net"],
+    "style-src": [CSP.SELF, "https://cdn.jsdelivr.net", "https://fonts.googleapis.com"],
+    "style-src-attr": [CSP.UNSAFE_INLINE],
+    "font-src": [CSP.SELF, "https://fonts.gstatic.com"],
+    # data: is for the SVG icons inside Bootstrap's CSS (select arrows, navbar toggler)
+    "img-src": [CSP.SELF, "data:", "https://images.igdb.com", "https://res.cloudinary.com"],
+    "object-src": [CSP.NONE],
+    "base-uri": [CSP.SELF],
+    "form-action": [CSP.SELF],
+    "frame-ancestors": [CSP.NONE],
+}
+# Enforced by default. If the policy ever breaks a page in production, set the Heroku config var
+# CSP_REPORT_ONLY=True: browsers then only log violations to the console, without blocking anything.
+if config("CSP_REPORT_ONLY", default=False, cast=bool):
+    SECURE_CSP_REPORT_ONLY = CONTENT_SECURITY_POLICY
+else:
+    SECURE_CSP = CONTENT_SECURITY_POLICY
 
 ROOT_URLCONF = "binge_and_bosses.urls"
 
