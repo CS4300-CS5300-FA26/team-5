@@ -29,7 +29,7 @@ cd .. && uv run --locked ruff check . && uv run --locked ruff format --check .
 
 Read [Project layout](docs/project-layout.md) before placing code or changing URLs, templates or users.
 
-- Put Django code in `binge_and_bosses/`: accounts in `authentication/`, games in `games/`.
+- Put Django code in `binge_and_bosses/`: accounts in `authentication/`, settings pages in `profiles/`, friends in `friends/`, games in `games/`.
 - Use `settings.AUTH_USER_MODEL` in model fields and `get_user_model()` in code.
 - Use fake IGDB responses in tests; never call the real API.
 - New pages extend `base.html` (the shared `templates/base.html`) and fill its blocks.

@@ -9,7 +9,7 @@ Notes for the five of us while we build Binge & Bosses: how the project is laid 
 | [Testing](testing.md) | You're running unit tests or Behave scenarios, or coverage dropped below 80% |
 | [Deployment](deployment.md) | You want to know how code gets to the live site |
 
-These pages describe `main` as of November 2, 2026. The [Behave design](design/behave.md) records the original plan and includes work that hasn't landed. Use [Testing](testing.md) for current commands and scenario status.
+These pages describe `main` as of December 8, 2026 (the end of Sprint 4). The [Behave design](design/behave.md) records the Sprint 1 plan. Use [Testing](testing.md) for current commands.
 
 ## Rules for this folder
 - **The repo is public.** Anyone on the internet can read these pages. Never put keys, passwords, `.env` contents, or production URLs with credentials here.

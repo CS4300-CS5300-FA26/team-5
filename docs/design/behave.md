@@ -1,6 +1,8 @@
 # Design: Behave acceptance tests
 
-**Status: agreed.** This is the plan for #29. Sprint 1 requires behavior-driven development with Behave, and every story already has Gherkin acceptance criteria. This page covers how those criteria become tests that run locally and in CI.
+**Status: agreed and built (Sprint 1).** This page records the plan for #29 and why we chose it. It still says RAWG, which we later replaced with IGDB. For the current IGDB settings, test fakes and commands, see [Testing](../testing.md).
+
+Sprint 1 requires behavior-driven development with Behave, and every story already has Gherkin acceptance criteria. This page covers how those criteria become tests that run locally and in CI.
 
 ## Sprint 1 scope
 Set up Behave, turn the acceptance criteria for accounts (#7 sign-up, #8 log in and out) into `.feature` files that pass, and run them in CI. Search (#9) and game details (#10) get feature files when their code lands. They're in this document only to check that the setup works for code that calls RAWG.
