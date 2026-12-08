@@ -6,6 +6,7 @@ from django.db import IntegrityError, transaction
 
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from games.models import Catalog, Game
 
@@ -228,12 +229,13 @@ class FriendRequestTests(TestCase):
                 with self.assertRaises(IntegrityError), transaction.atomic():
                     Friendship.objects.create(sender=sender, recipient=recipient)
 
-    def test_block_deletes_pending_or_accepted_relationship_in_either_direction(self):
+    def test_block_deletes_pending_accepted_or_declined_relationship_in_either_direction(self):
         other_pair = Friendship.objects.create(sender=self.alice, recipient=self.eve)
+        states = [{"accepted": False}, {"accepted": True}, {"accepted": False, "declined_at": timezone.now()}]
         for sender, recipient in ((self.alice, self.bob), (self.bob, self.alice)):
-            for accepted in (False, True):
-                with self.subTest(sender=sender.username, accepted=accepted):
-                    relationship = Friendship.objects.create(sender=sender, recipient=recipient, accepted=accepted)
+            for state in states:
+                with self.subTest(sender=sender.username, **state):
+                    relationship = Friendship.objects.create(sender=sender, recipient=recipient, **state)
                     self.assertContains(self.action("block", self.bob), "Blocked bob.")
                     self.assertFalse(Friendship.objects.filter(pk=relationship.pk).exists())
                     self.assertTrue(Friendship.objects.filter(pk=other_pair.pk).exists())
