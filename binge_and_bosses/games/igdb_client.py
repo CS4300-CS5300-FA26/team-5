@@ -79,23 +79,29 @@ def find_titles(picks):
     """The IGDB game for each (title, year) pick, in the picks' order, at most 10, in one query. Titles IGDB
     doesn't have are left out. When games share a title, the one from that year wins, else the best known.
     None if IGDB fails."""
+    matches = find_title_matches(picks)
+    return None if matches is None else [game for _, game in matches]
+
+
+def find_title_matches(picks, *, limit=10):
+    """The same lookup as find_titles, with the original pick index beside each match."""
     if not picks:
         return []
-    titles = [_plain(title) for title, _ in picks]
+    titles = [plain_title(title) for title, _ in picks]
     names = " | ".join(f'name ~ "{_escape(title)}"' for title in titles)
-    rows = _query(f"fields {FIELDS}; where ({names}) & {RELEASES}; sort total_rating_count desc; limit 100;")
+    rows = _query(f"fields {FIELDS}; where ({names}) & {RELEASES}; sort total_rating_count desc; limit {limit * 10};")
     if rows is None:
         return None
-    games = []
-    for title, (_, year) in zip(titles, picks):
-        same = [_game(row) for row in rows if _plain(row.get("name", "")).casefold() == title.casefold()]
+    matches = []
+    for index, (title, (_, year)) in enumerate(zip(titles, picks)):
+        same = [_game(row) for row in rows if plain_title(row.get("name", "")).casefold() == title.casefold()]
         game = next((g for g in same if g["released"] and g["released"][:4] == str(year)), same[0] if same else None)
-        if game and game["id"] not in {g["id"] for g in games}:
-            games.append(game)
-    return games[:10]
+        if game and game["id"] not in {g["id"] for _, g in matches}:
+            matches.append((index, game))
+    return matches[:limit]
 
 
-def _plain(title):
+def plain_title(title):
     """Straight quotes for curly ones: models write "Majora’s Mask", IGDB has "Majora's Mask"."""
     return title.replace("’", "'").replace("‘", "'").replace("“", '"').replace("”", '"').strip()
 
@@ -161,6 +167,16 @@ def _cache_set(key, value, timeout):
         cache.set(key, value, timeout)
     except RedisError:
         logger.warning("Redis write failed for %s; the result isn't cached", key, exc_info=True)
+
+
+def _cache_add(key, value, timeout):
+    """Publish a value once and return the winner if another request published first."""
+    try:
+        if not cache.add(key, value, timeout):
+            return cache.get(key, value)
+    except RedisError:
+        logger.warning("Redis write failed for %s; the result isn't cached", key, exc_info=True)
+    return value
 
 
 def _game(data):
