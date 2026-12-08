@@ -73,17 +73,22 @@ def _search(text):
 
 def read_description(text):
     """The model's answer for a description, as a dict that matches SCHEMA, or None if it fails."""
+    return read_game_suggestions(text, INSTRUCTIONS, SCHEMA)
+
+
+def read_game_suggestions(text, instructions, schema):
+    """Request structured game suggestions from OpenAI, or return None on failure."""
     if not settings.OPENAI_API_KEY:
         return None
-    client = OpenAI(api_key=settings.OPENAI_API_KEY, timeout=20, max_retries=1)
     try:
+        client = OpenAI(api_key=settings.OPENAI_API_KEY, timeout=20, max_retries=1)
         response = client.responses.create(
             model=settings.OPENAI_MODEL,
-            instructions=INSTRUCTIONS,
+            instructions=instructions,
             input=text,
             reasoning={"effort": "low"},
             store=False,
-            text={"format": {"type": "json_schema", "name": "game_suggestions", "schema": SCHEMA, "strict": True}},
+            text={"format": {"type": "json_schema", "name": "game_suggestions", "schema": schema, "strict": True}},
         )
         return json.loads(response.output_text)
     except (OpenAIError, ValueError):

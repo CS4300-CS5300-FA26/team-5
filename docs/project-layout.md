@@ -62,6 +62,7 @@ Search and details fetch IGDB data through `games/igdb_client.py`, which gets an
 | `/<int:game_id>/` | `game_details` | Details for an IGDB game ID: cover, facts, the IGDB score and our players' average, everyone's reviews, and the player's own status, rating and review. If IGDB fails, goes back to the search results with an error when opened from a search, otherwise shows the error on this page. No login required. |
 | `/platforms/<int:platform_id>/` | `platform_details` | IGDB platform details, linked from search results. Shares the per-visitor rate limit for game details. No login required. |
 | `/library/` | `library` | The user's saved games, statuses and ratings. `?sort=recent` (default), `title` or `rating` (unrated last). Requires login. |
+| `/recommendations/` | `recommendations` | Up to five IGDB games with a reason for each pick. Requires login and at least three ratings to get picks. |
 | `/<int:game_id>/add/` | `add_to_library` | Add an IGDB game to the user's library. POST and login required. |
 | `/<int:game_id>/remove/` | `remove_from_library` | Remove a game from the user's library. POST and login required. |
 | `/<int:game_id>/review/` | `save_review` | Save the user's rating and review. POST, login and a library entry required. |
@@ -128,19 +129,21 @@ We first had the model pick IGDB genres, themes, game modes and platforms, but t
 
 ## Friends (Story 10 / #15)
 
-The `friends/` app owns `Friendship`: a sender, recipient, and accepted flag.
+The `friends/` app owns `Friendship`. Each record has a sender, a recipient, an accepted flag, and an optional decline timestamp.
 A pending record becomes a mutual friendship when the recipient accepts it.
 Database constraints reject self-requests and duplicate pairs in either direction.
-Declining or removing deletes the record; either player can send a new request afterward.
+Declining hides the request and starts a seven-day cooldown for the sender. The player who declined can send a request in the other direction at any time.
+Cancelling a pending request or removing a friendship deletes the record, so either player can send a new request right away.
 A request in the opposite direction stays pending until the recipient explicitly accepts.
 Usernames are matched exactly, consistent with account login, and surrounding whitespace is stripped.
 
 | URL | Name | Behavior |
 | --- | --- | --- |
 | `/friends/` | `friends:index` | Login required; accepted friends, incoming requests, sent requests, and username form. |
-| `/friends/send/` | `friends:send` | Send a request to a username. |
+| `/friends/send/` | `friends:send` | Send a request to a username. During a cooldown, the page shows when the sender can try again. |
 | `/friends/<pk>/accept/` | `friends:accept` | Only the recipient can accept a pending request. |
 | `/friends/<pk>/decline/` | `friends:decline` | Only the recipient can decline a pending request. |
+| `/friends/<pk>/cancel/` | `friends:cancel` | Only the sender can cancel a pending request. |
 | `/friends/<pk>/remove/` | `friends:remove` | Either participant can remove an accepted friendship. |
 
 All actions require login, POST, and CSRF protection. Other users' requests are not
@@ -151,7 +154,7 @@ without an avatar or profile. No new dependencies are required.
 Friend activity (#18) appears on the same page using saved `Catalog` entries
 marked Playing. It selects accepted friends in either direction and shows each
 player's current game titles, linking to game details when an IGDB ID is available.
-Pending requests, strangers, the viewer's own games and other statuses are excluded.
+Activity excludes pending and declined requests, strangers, the viewer's own games, and other statuses.
 Removing a friendship or changing a game's status updates activity on the next page
 load. With no activity, the section links to the add-friend form. No external API
 calls, new models or migrations are needed.

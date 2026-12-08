@@ -12,6 +12,11 @@
         "Checking them on IGDB…",
         "Almost there…",
     ];
+    const RECOMMENDATION_STEPS = [
+        "Reading your ratings…",
+        "Picking games you might like…",
+        "Checking each game on IGDB…",
+    ];
     const EXAMPLES = ["zelda but darker", "a cozy co-op farming game on Switch", "stuck in a time loop"];
     const TITLE_ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
     const AI_ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></svg>';
@@ -137,21 +142,22 @@
             form.requestSubmit();
         }
 
-        function startLoading(describe, text) {
-            progress.classList.toggle("is-ai", describe);
+        function startLoading(isAI, subtitle, steps = LOADING_STEPS) {
+            progress.classList.toggle("is-ai", isAI);
             progress.hidden = false;
-            if (!describe) {
+            if (!isAI) {
                 return;
             }
+            clearInterval(timer);
             document.body.classList.add("is-searching");
-            loading.querySelector("[data-search-loading-query]").textContent = `“${text}”`;
-            step.textContent = LOADING_STEPS[0];
+            loading.querySelector("[data-search-loading-query]").textContent = subtitle;
+            step.textContent = steps[0];
             loading.hidden = false;
             let next = 1;
             timer = setInterval(() => {
-                step.textContent = LOADING_STEPS[next];
+                step.textContent = steps[next];
                 next += 1;
-                if (next === LOADING_STEPS.length) {
+                if (next === steps.length) {
                     clearInterval(timer);   // stay on the last step until the page loads
                 }
             }, 1800);
@@ -200,10 +206,10 @@
             form.setAttribute("aria-busy", "true");
             close();
             box.blur();
-            startLoading(ai.checked, box.value.trim());
+            startLoading(ai.checked, `“${box.value.trim()}”`);
         });
 
-        // Links to search results (the Titles and AI picks tabs, the examples) load the same way
+        // The results tabs, search examples and recommendations links share the loading panel.
         document.addEventListener("click", (event) => {
             const link = event.target.closest("a[href]");
             if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey
@@ -211,8 +217,14 @@
                 return;
             }
             const url = new URL(link.href, location.href);
-            if (url.origin === location.origin && url.pathname === searchPath && url.searchParams.get("q")) {
-                startLoading(url.searchParams.get("mode") === "describe", url.searchParams.get("q"));
+            if (url.origin !== location.origin) {
+                return;
+            }
+            if (link.dataset.aiLoading === "recommendations") {
+                startLoading(true, "Based on your ratings", RECOMMENDATION_STEPS);
+                window.scrollTo(0, 0);
+            } else if (url.pathname === searchPath && url.searchParams.get("q")) {
+                startLoading(url.searchParams.get("mode") === "describe", `“${url.searchParams.get("q")}”`);
             }
         });
 

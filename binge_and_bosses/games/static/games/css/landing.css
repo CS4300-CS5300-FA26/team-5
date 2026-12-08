@@ -990,6 +990,16 @@
     overflow: hidden;
 }
 
+.search-reason {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.8125rem;
+}
+
+.search-reason b { color: var(--ink); }
+
+.recommendations .search-results li { scroll-margin-top: 8rem; }
+
 /* Facts sit on the card's bottom edge, under a hairline, so they line up across a row */
 .search-facts {
     display: grid;
