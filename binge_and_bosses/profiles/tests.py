@@ -1,4 +1,4 @@
-from django.test import TestCase, override_settings, RequestFactory
+from django.test import TestCase, override_settings, RequestFactory, SimpleTestCase
 from django.conf import settings
 from django.contrib.auth import get_user_model, authenticate
 from django.urls import reverse
@@ -10,6 +10,10 @@ from unittest.mock import patch
 from django.core.files.uploadedfile import SimpleUploadedFile
 from PIL import Image
 from .models import Profile
+from django import forms
+from django.core.files.base import ContentFile
+from .custom_validators import OUTPUT_SIDE, clean_avatar_upload
+
 # Create your tests here.
 
 User = get_user_model()
@@ -32,6 +36,19 @@ def make_image(filename="avatar.png", image_format="PNG"):
     buffer = BytesIO()
     Image.new("RGB", (10, 10), "red").save(buffer, image_format)
     return SimpleUploadedFile(filename, buffer.getvalue())
+
+
+def raw_image(fmt="PNG", size=(32, 32), mode="RGB"):
+    """
+    Bytes of a real image in the given format
+    """
+    buf = BytesIO()
+    Image.new(mode, size).save(buf, format=fmt)
+    return buf.getvalue()
+
+
+def raw_upload(data, name="a.png"):
+    return SimpleUploadedFile(name, data)
 
 
 class ChangeUsernameTests(TestCase):
@@ -482,7 +499,7 @@ class ChangeAvatarTests(TestCase):
         self.login("dee")
 
         # lower the size limit rather than creating a big image
-        with patch("profiles.forms.MAX_AVATAR_MB", 0.000000001):
+        with patch("profiles.custom_validators.MAX_AVATAR_BYTES", 10):
             response = self.upload()
 
         self.assertEqual(response.status_code, 200)
@@ -500,21 +517,35 @@ class ChangeAvatarTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertTrue(Profile.objects.get(user=self.user).avatar)
 
-    def test_replacing_avatar_deletes_old_file(self):
+    def test_replacing_avatar_leaves_single_file(self):
         """
-        Test that replacing an avatar with a different file type does not leave an orphaned old file
+        Test that replacing an avatar keeps the same filename and leaves 0 duplicates
         """
         self.login("dee")
 
         self.upload(make_image("first.png", "PNG"))
-        old_path = Path(Profile.objects.get(user=self.user).avatar.path)
+        self.upload(make_image("second.png", "JPEG"))
+
+        profile = Profile.objects.get(user=self.user)
+        self.assertEqual(profile.avatar.name, f"avatars/user_{self.user.id}.png")
+        self.assertEqual(len(list(Path(self.media_root, "avatars").iterdir())), 1)
+
+    def test_replacing_legacy_jpg_avatar_deletes_old_file(self):
+        """
+        Test that an avatar stored before the re-encode fix is removed on next upload
+        """
+        self.login("dee")
+        profile = Profile.objects.get(user=self.user)
+        profile.avatar.save("legacy.jpg", ContentFile(raw_image("JPEG")), save=True)
+        old_path = Path(profile.avatar.path)
         self.assertTrue(old_path.exists())
 
-        self.upload(make_image("second.jpg", "JPEG"))
-        profile = Profile.objects.get(user=self.user)
+        self.upload()
 
-        self.assertEqual(profile.avatar.name, f"avatars/user_{self.user.id}.jpg")
+        profile = Profile.objects.get(user=self.user)
+        self.assertEqual(profile.avatar.name, f"avatars/user_{self.user.id}.png")
         self.assertFalse(old_path.exists())
+        self.assertTrue(Path(profile.avatar.path).exists())
 
     def test_remove_avatar(self):
         """
@@ -604,3 +635,156 @@ class ChangeAvatarTests(TestCase):
 
         profile.delete()
         self.assertFalse(path.exists())
+
+    def test_polyglot_script_not_stored(self):
+        """
+        Test that a GIF with a script appended is stored without the script
+        """
+        self.login("dee")
+        polyglot = raw_image("GIF") + b"<script>alert(1)</script>"
+
+        response = self.upload(raw_upload(polyglot, "p.gif"))
+        self.assertEqual(response.status_code, 302)
+
+        path = Path(Profile.objects.get(user=self.user).avatar.path)
+        self.assertNotIn(b"<script", path.read_bytes())
+        self.assertEqual(Image.open(path).format, "PNG")
+
+    def test_stored_avatar_is_nonempty_valid_png(self):
+        """
+        Test that the stored file is a real, fully decodable PNG and not an empty file
+        """
+        self.login("dee")
+        self.upload(raw_upload(raw_image("JPEG"), "photo.jpg"))
+
+        profile = Profile.objects.get(user=self.user)
+        path = Path(profile.avatar.path)
+        self.assertEqual(profile.avatar.name, f"avatars/user_{self.user.id}.png")
+        self.assertGreater(path.stat().st_size, 0)
+        img = Image.open(path)
+        img.load()  # Forces a full decode
+        self.assertEqual(img.format, "PNG")
+
+    def test_eps_rejected(self):
+        """
+        Test that non-web formats (EPS for example), are rejected
+        """
+        self.login("dee")
+        response = self.upload(raw_upload(raw_image("EPS"), "a.eps"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["form"].errors["avatar"])
+        self.assertFalse(Profile.objects.get(user=self.user).avatar)
+
+    def test_svg_rejected(self):
+        """
+        Test that an image wider than MAX_SIDE is rejected even though tht efile is small
+        """
+        self.login("dee")
+        response = self.upload(raw_upload(raw_image("PNG", size=(2049, 10))))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "pixels on each side".replace("pixels", "px"))
+        self.assertFalse(Profile.objects.get(user=self.user).avatar)
+
+    def test_large_image_is_shrunk(self):
+        """
+        Test that stored avatars are shrunken down to fit OUTPUT_SIDE
+        """
+        self.login("dee")
+        self.upload(raw_upload(raw_image("PNG", size=(2000, 1000))))
+
+        path = Path(Profile.objects.get(user=self.user).avatar.path)
+        self.assertEqual(max(Image.open(path).size), OUTPUT_SIDE)
+
+
+class AvatarValidatorTests(SimpleTestCase):
+    def read(self, result):
+        result.seek(0)
+        return result.read()
+
+    def test_result_is_nonempty_valid_png(self):
+        """
+        Result must contain real PNG data and not an empty buffer
+        """
+        result = clean_avatar_upload(raw_upload(raw_image("PNG")))
+
+        self.assertEqual(result.name, "avatar.png")
+        self.assertGreater(result.size, 0)
+        img = Image.open(BytesIO(self.read(result)))
+
+        img.load()
+        self.assertEqual(img.format, "PNG")
+
+    def test_jpeg_and_gif_are_converted_to_png(self):
+        """
+        Test that both JPEG and GIF files are standardized to PNG files
+        """
+        for format in ("JPEG", "GIF"):
+            with self.subTest(fmt=format):
+                result = clean_avatar_upload(raw_upload(raw_image(format), f"a.{format.lower()}"))
+                self.assertEqual(Image.open(BytesIO(self.read(result))).format, "PNG")
+
+    def test_trailing_script_is_stripped(self):
+        """
+        Test that polyglots get stripped
+        """
+        polyglot = raw_image("GIF") + b"<script>alert(1)</script>"
+        result = clean_avatar_upload(raw_upload(polyglot, "p.gif"))
+        self.assertNotIn(b"<script", self.read(result))
+
+    def test_trailing_bytes_on_png_are_stripped(self):
+        """
+        Test that appended bytes are stripped. Obviously a php script will fail
+        since we dont run php but still good to check
+        """
+        polyglot = raw_image("PNG") + b"<?php system($_GET['c']); ?>"
+        result = clean_avatar_upload(raw_upload(polyglot))
+        self.assertNotIn(b"<?php", self.read(result))
+
+    def test_disallowed_formats_rejected(self):
+        for format, name in (
+            ("EPS", "a.eps"),
+            ("BMP", "a.bmp"),
+            ("TIFF", "a.tiff"),
+        ):
+            with self.subTest(fmt=format):
+                with self.assertRaises(forms.ValidationError):
+                    clean_avatar_upload(raw_upload(raw_image(format), name))
+
+    def test_svg_rejected(self):
+        svg_file = b'<svg xmlns="https://www.w3.org/2000/svg" onload="alert(1)"></svg>'
+        with self.assertRaises(forms.ValidationError):
+            clean_avatar_upload(raw_upload(svg_file, "a.svg"))
+
+    def test_non_image_bytes_rejected(self):
+        with self.assertRaises(forms.ValidationError):
+            clean_avatar_upload(raw_upload(b"not an image"))
+
+    def test_truncated_image_rejected(self):
+        with self.assertRaises(forms.ValidationError):
+            clean_avatar_upload(raw_upload(raw_image("PNG", size=(200, 200))[:60]))
+
+    def test_oversized_dimensions_rejected(self):
+        with self.assertRaises(forms.ValidationError):
+            clean_avatar_upload(raw_upload(raw_image("PNG", size=(2049, 10))))
+
+    def test_max_side_exactly_is_accepted(self):
+        result = clean_avatar_upload(raw_upload(raw_image("PNG", size=(2048, 10))))
+        self.assertGreater(result.size, 0)
+
+    def test_oversized_file_rejected(self):
+        with patch("profiles.custom_validators.MAX_AVATAR_BYTES", 10):
+            with self.assertRaises(forms.ValidationError):
+                clean_avatar_upload(raw_upload(raw_image("PNG")))
+
+    def test_large_image_is_shrunk(self):
+        large = clean_avatar_upload(raw_upload(raw_image("PNG", size=(2000, 1000))))
+
+        self.assertEqual(
+            Image.open(BytesIO(self.read(large))).size,
+            (
+                OUTPUT_SIDE,
+                OUTPUT_SIDE // 2,
+            ),
+        )
